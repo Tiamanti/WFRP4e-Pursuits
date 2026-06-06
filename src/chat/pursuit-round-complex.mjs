@@ -126,7 +126,7 @@ export async function applyComplexAction(message, liveData, tokenUuid, opts = {}
                 if (obs.blocksProgress) newPos = obs.position;
                 const obstacleEntry = OBSTACLE_TABLE.find(e => e.name === obs.name);
                 const skillFn = obstacleEntry?.automaticConsequences
-                    ? obstacleEntry.consequences?.[obs.navigateSkill]
+                    ? obstacleEntry.consequences?.[participant.skill]
                     : undefined;
                 if (skillFn) {
                     const result = await skillFn(participant.actorUuid, navSl, obstacleEntry, participant.name);

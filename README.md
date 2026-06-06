@@ -53,6 +53,26 @@ A library of 15 pre-built obstacle types drawn from the SPEC table, plus a free-
 - Obstacle rerolls (Fate Points, etc.) are tracked via the same reroll-capture hook as movement rolls and correctly update the obstacle's perception state
 - Obstacles are pruned from the flags once every active participant has navigated past them
 
+#### Consequence automation
+
+| Obstacle | Athletics | Ride | Drive |
+|---|---|---|---|
+| Large Log | [x] | [ ] | [ ] |
+| Haystack | [x] | [ ] | [ ] |
+| Filthy Puddle | [ ] | [ ] | [ ] |
+| Crates of Merchandise | [x] | [ ] | [ ] |
+| Closed Gate | [x] | [ ] | [ ] |
+| Pothole | [x] | [ ] | [ ] |
+| Quicksand | [ ] | [ ] | [ ] |
+| Passing Goat Herd | [x] | [ ] | [ ] |
+| Bucket Full of Fish Guts | [x] | [ ] | [ ] |
+| Slick of Fish Guts | [x] | [ ] | [ ] |
+| Rotten Floorboards | [x] | [ ] | [ ] |
+| Workman on Ladder | [x] | [ ] | [ ] |
+| Unattended Cart | [ ] | [ ] | [ ] |
+| Unattended Cart Full of Cabbages | [x] | [ ] | [ ] |
+| Scattered Mound of Cabbages | [x] | [ ] | [ ] |
+
 ### Exhaustion (complex only)
 
 Implements the full SPEC threshold table (action counts 10 / 15 / 18 / 20 / 21 / 22 / 23 / 24 / 25 / 26).

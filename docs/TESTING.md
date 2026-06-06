@@ -26,6 +26,7 @@ Chromium (Playwright).
 | `tests/e2e/ui/roll-button.headless.test.mjs` | 2 | Example UI test: click Roll → `setupSkill` → dialog → SL on the card. Headless only (`*.headless.test.mjs`) |
 | `tests/e2e/ui/start-pursuit.headless.test.mjs` | 5 | Starting without typing: token controls button (GM only), `api.startPursuit` in script macros, `/pursuit` in chat macros |
 | `tests/e2e/complex/complex-reroll.test.mjs` | 5 | `_applyPositionDelta`, mid- and end-of-round reroll-triggered catches, last-actor reroll auto-advances |
+| `tests/e2e/complex/complex-obstacles.test.mjs` | 12 + 15 | obstacle create/prune/diagram, nav pass/fail, perception gate, blocksProgress position cap, consequence automation, custom obstacles; plus parametrized smoke across all 15 OBSTACLE_TABLE entries with Athletics / Ride / Drive pursuers |
 
 Shared infrastructure:
 

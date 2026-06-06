@@ -15,7 +15,7 @@ export function rollForSL(effectiveSkill, targetSL) {
  * @param {import("../../src/framework.mjs").FoundryTestFramework} fw
  * @param {string} name - token display name
  * @param {string} skillName - skill to look up (default "Athletics")
- * @returns {Promise<{ tokenUuid: string, skill: number, characteristics: Record<string, number> }>}
+ * @returns {Promise<{ tokenUuid: string, skill: number, characteristics: Record<string, { value: number, bonus: number }> }>}
  */
 export async function getTokenData(fw, name, skillName = "Athletics") {
     const actor = await fw.getActorFromTokenByName(name)
@@ -25,7 +25,11 @@ export async function getTokenData(fw, name, skillName = "Athletics") {
     if (skill == null) throw new Error(`getTokenData: skill "${skillName}" on "${name}" has no total value`)
     console.log(skillName, skill)
     const characteristics = Object.fromEntries(
-        Object.entries(actor.system?.characteristics ?? {}).map(([k, v]) => [k, v?.value ?? 0])
+        Object.entries(actor.system?.characteristics ?? {}).map(([k, v]) => {
+            const value = (v?.initial ?? 0) + (v?.modifier ?? 0) + (v?.advances ?? 0)
+            const bonus = Math.floor(value / 10) + (v?.bonusMod ?? 0)
+            return [k, { value, bonus }]
+        })
     )
     return { tokenUuid: actor.tokenUuid, skill, characteristics }
 }
@@ -44,7 +48,7 @@ function _moveModifier(move) {
  * @param {import("../../src/framework.mjs").FoundryTestFramework} fw
  * @param {string} name
  * @param {string} [skillName]
- * @returns {Promise<{ tokenUuid: string, name: string, skill: number, moveModifier: number, characteristics: Record<string, number> }>}
+ * @returns {Promise<{ tokenUuid: string, name: string, skill: number, moveModifier: number, characteristics: Record<string, { value: number, bonus: number }> }>}
  */
 export async function getComplexTokenData(fw, name, skillName = "Athletics") {
     const actor = await fw.getActorFromTokenByName(name)
@@ -55,7 +59,11 @@ export async function getComplexTokenData(fw, name, skillName = "Athletics") {
     const move = actor.system?.details?.move?.value
     if (move == null) throw new Error(`getComplexTokenData: actor "${name}" has no move value`)
     const characteristics = Object.fromEntries(
-        Object.entries(actor.system?.characteristics ?? {}).map(([k, v]) => [k, v?.value ?? 0])
+        Object.entries(actor.system?.characteristics ?? {}).map(([k, v]) => {
+            const value = (v?.initial ?? 0) + (v?.modifier ?? 0) + (v?.advances ?? 0)
+            const bonus = Math.floor(value / 10) + (v?.bonusMod ?? 0)
+            return [k, { value, bonus }]
+        })
     )
     return { tokenUuid: actor.tokenUuid, name, skill, moveModifier: _moveModifier(move), characteristics }
 }
@@ -142,22 +150,44 @@ export async function rollSkill(fw, token, targetSL) {
 
 /**
  * Roll initiative in a controlled order so orderedTokens[0] acts first.
- * Queues d10 overrides before each click: rank 0 gets the highest die value.
+ *
+ * Initiative total = floor(IB/10) + d10, so simply assigning descending d10 values
+ * fails when actors have different Initiative bonuses. This function computes d10
+ * values that produce strictly descending totals regardless of each actor's IB.
+ *
+ * Algorithm: rank 0 gets d10=10; each subsequent rank gets the minimum d10 that
+ * places its total one below the previous total (clamped to [1,10]). Throws if the
+ * desired order is unachievable (actor's IB too high to overcome with d10=1).
+ *
  * @param {import("../../src/framework.mjs").FoundryTestFramework} fw
- * @param {{ tokenUuid: string }[]} orderedTokens - tokens in desired turn order (first = highest initiative)
+ * @param {{ tokenUuid: string, characteristics?: Record<string, { value: number, bonus: number }> }[]} orderedTokens
+ *   Tokens in desired turn order (first = acts first). Uses `characteristics.i.bonus` for IB-aware dice computation.
  */
 export async function rollInitiativeOrdered(fw, orderedTokens) {
-    const uuids = await fw.waitFor(() => {
-        const btns = [...document.querySelectorAll(".pursuit-card [data-action='rollInitiative']")]
-        return btns.length > 0 ? btns.map(b => b.dataset.uuid) : null
+    await fw.waitFor(() => {
+        const btns = document.querySelectorAll(".pursuit-card [data-action='rollInitiative']")
+        return btns.length > 0 ? true : null
     })
-    const total = uuids.length
-    for (let i = 0; i < uuids.length; i++) {
-        const uuid = uuids[i]
-        const rank = orderedTokens.findIndex(t => t.tokenUuid === uuid)
-        const dieValue = rank === -1 ? 1 : total - rank
-        await fw.queueDiceOverride(10, 1, dieValue)
-        await fw.clickInLastChatMessage(`[data-action="rollInitiative"][data-uuid="${uuid}"]`)
+
+    // Pre-compute d10 values so each total (IB + d10) is strictly lower than the previous.
+    // Rank 0 gets d10=10; subsequent ranks get the minimum value that places their total
+    // one below the previous, clamped to [1,10].
+    const d10ByRank = []
+    let prevTotal = null
+    for (const token of orderedTokens) {
+        const ib = token.characteristics?.i?.bonus ?? 0
+        const d10 = prevTotal === null ? 10 : Math.min(10, prevTotal - ib - 1)
+        if (d10 < 1) throw new Error(
+            `rollInitiativeOrdered: cannot achieve desired order for "${token.name}": ` +
+            `IB=${ib} too high relative to previous total ${prevTotal}`
+        )
+        d10ByRank.push(d10)
+        prevTotal = ib + d10
+    }
+
+    for (let rank = 0; rank < orderedTokens.length; rank++) {
+        await fw.queueDiceOverride(10, 1, d10ByRank[rank])
+        await fw.clickInLastChatMessage(`[data-action="rollInitiative"][data-uuid="${orderedTokens[rank].tokenUuid}"]`)
     }
 }
 

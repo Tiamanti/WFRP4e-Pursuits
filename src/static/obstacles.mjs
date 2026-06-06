@@ -53,7 +53,7 @@ export const OBSTACLE_TABLE = [
         automaticConsequences: true,
         entangleThreshold: 31,
         consequences: {
-            "Climb": async (uuid, _sl, entry, name) => {
+            "Athletics": async (uuid, _sl, entry, name) => {
                 const actor = await fromUuid(uuid);
                 await actor?.addCondition?.("entangled");
                 await ChatMessage.create({
@@ -116,7 +116,7 @@ export const OBSTACLE_TABLE = [
         consequencesText: "The participant is prevented from moving this Round but can try again next Round. However, on an Impressive Failure, they suffer a 2-yard fall.",
         automaticConsequences: true,
         consequences: {
-            "Climb": async (uuid, navSl, _entry, name) => {
+            "Athletics": async (uuid, navSl, _entry, name) => {
                 if (navSl > -3) return;
                 await _applyFallDamage(uuid, 2, name);
             },
@@ -304,7 +304,7 @@ export const OBSTACLE_TABLE = [
         consequencesText: "The participant slides back down off the cart, causing a torrent of cabbages to spill down after them. They must make an Average (+20) Initiative Test or gain the Surprised Condition.",
         automaticConsequences: true,
         consequences: {
-            "Climb": async (uuid, _sl, _entry, name) => {
+            "Athletics": async (uuid, _sl, _entry, name) => {
                 const actor = await fromUuid(uuid);
                 if (!actor) return;
                 const test = await actor.setupCharacteristic("i", {
