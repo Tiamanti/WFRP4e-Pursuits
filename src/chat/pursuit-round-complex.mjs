@@ -128,10 +128,15 @@ export async function applyComplexAction(message, liveData, tokenUuid, opts = {}
                 const skillFn = obstacleEntry?.automaticConsequences
                     ? obstacleEntry.consequences?.[participant.skill]
                     : undefined;
+                let consequenceBlocksProgress = false;
                 if (skillFn) {
                     const result = await skillFn(participant.actorUuid, navSl, obstacleEntry, participant.name);
                     if (result?.participantFields) {
                         Object.assign(obstacleParticipantFields, result.participantFields);
+                    }
+                    if (result?.blocksProgress) {
+                        consequenceBlocksProgress = true;
+                        newPos = obs.position;
                     }
                 } else {
                     const failMsg = game.i18n.format("PURSUITS.ObstacleNavFailed", {
@@ -141,7 +146,7 @@ export async function applyComplexAction(message, liveData, tokenUuid, opts = {}
                     });
                     await ChatMessage.create({ content: `<div class="pursuit-card pursuit-notification"><p>${failMsg}</p></div>` });
                 }
-                if (!obs.blocksProgress) obs.navigatedBy = [...obs.navigatedBy, tokenUuid];
+                if (!obs.blocksProgress && !consequenceBlocksProgress) obs.navigatedBy = [...obs.navigatedBy, tokenUuid];
             } else {
                 obs.navigatedBy = [...obs.navigatedBy, tokenUuid];
             }

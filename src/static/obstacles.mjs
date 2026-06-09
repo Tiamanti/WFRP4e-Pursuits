@@ -26,7 +26,7 @@ export const OBSTACLE_TABLE = [
         navigateSkill: "Athletics",
         navigateDifficulty: "average",
         navigateDifficultyUnperceived: null,
-        consequencesText: "The participant or their mount gains the Prone Condition.",
+        consequencesText: "The participant or their mount gains the Prone Condition. Drivers stop to remove the obstacle (blocks progress this round).",
         automaticConsequences: true,
         consequences: {
             "Athletics": async (uuid, _sl, _entry, name) => {
@@ -35,6 +35,27 @@ export const OBSTACLE_TABLE = [
                 await ChatMessage.create({
                     content: `<div class="pursuit-card pursuit-notification"><p><strong>${name}</strong> trips over the log and gains the Prone Condition!</p></div>`,
                 });
+            },
+            "Ride": async (uuid, _sl, _entry, name) => {
+                const actor = await fromUuid(uuid);
+                const mountActor = actor?.system?.mount;
+                if (mountActor) {
+                    await mountActor.addCondition?.("prone");
+                    await ChatMessage.create({
+                        content: `<div class="pursuit-card pursuit-notification"><p><strong>${name}</strong>'s mount trips over the log and gains the Prone Condition!</p></div>`,
+                    });
+                } else {
+                    await actor?.addCondition?.("prone");
+                    await ChatMessage.create({
+                        content: `<div class="pursuit-card pursuit-notification"><p><strong>${name}</strong> trips over the log and gains the Prone Condition!</p></div>`,
+                    });
+                }
+            },
+            "Drive": async (_uuid, _sl, _entry, name) => {
+                await ChatMessage.create({
+                    content: `<div class="pursuit-card pursuit-notification"><p><strong>${name}</strong> stops to remove the obstacle.</p></div>`,
+                });
+                return { blocksProgress: true };
             },
         },
         blocksProgress: false,

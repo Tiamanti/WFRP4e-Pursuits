@@ -24,21 +24,31 @@ export function _getSelectedTokens() {
 }
 
 export function _tokensToParticipants(tokens) {
-    return tokens.map(t => ({
-        name:                 t.document.name,
-        tokenUuid:            t.document.uuid,
-        actorUuid:            t.actor?.uuid ?? "",
-        move:                 t.actor?.system?.details?.move?.value ?? 4,
-        skill:                "Athletics",
-        moveRating:           null,
-        // Continuous-turn state fields. Stamped at join time; advanced by
-        // applyComplexAction in the round flow.
-        actionsTaken:         0,
-        lastSl:               null,
-        lastActionType:       null,
-        lastActionMessageIds: [],
-        pronedThisAction:     false,
-    }));
+    return tokens.map(t => {
+        const actor = t.actor;
+        let skill      = "Athletics";
+        let moveRating = null;
+        if (actor?.system?.status?.mount?.mounted && actor.system.status.mount.id) {
+            const mountMove = actor.system.mount?.system?.details?.move?.value ?? null;
+            if (mountMove != null) {
+                skill      = "Ride";
+                moveRating = mountMove;
+            }
+        }
+        return {
+            name:                 t.document.name,
+            tokenUuid:            t.document.uuid,
+            actorUuid:            actor?.uuid ?? "",
+            move:                 actor?.system?.details?.move?.value ?? 4,
+            skill,
+            moveRating,
+            actionsTaken:         0,
+            lastSl:               null,
+            lastActionType:       null,
+            lastActionMessageIds: [],
+            pronedThisAction:     false,
+        };
+    });
 }
 
 /**
