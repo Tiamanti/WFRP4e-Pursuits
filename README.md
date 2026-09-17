@@ -53,6 +53,10 @@ A library of 15 pre-built obstacle types drawn from the SPEC table, plus a free-
 - Obstacle rerolls (Fate Points, etc.) are tracked via the same reroll-capture hook as movement rolls and correctly update the obstacle's perception state
 - Obstacles are pruned from the flags once every active participant has navigated past them
 
+#### Divergences from SPEC
+
+**Large Log — Drive failure blocks progress instead of applying Prone.** SPEC states that failing the Large Log obstacle applies the Prone condition to "the participant or their mount" regardless of skill used. A vehicle cannot fall Prone, so a Drive failure instead posts that the driver stops to clear the log from the road and blocks their progress for that round. Ride failure correctly applies Prone to the mount rather than the rider.
+
 #### Consequence automation
 
 | Obstacle | Athletics | Ride | Drive |
@@ -101,8 +105,6 @@ This asks for the type of pursuit. Pass `"simple"` or `"complex"` to skip the qu
 **Stand Up / Untangle is a single click, not a test.** SPEC §"Impeded Movement" says a Prone or Entangled character "potentially" needs to make a test to free themselves. The module skips that participant's roll for the round and exposes a one-click condition-removal button. In complex mode the skip is treated as SL `−3` (the "halts" band in the Character Progress Table); in simple mode the participant is omitted from the SL comparison, which is equivalent to contributing SL `0`. Rolling any required test is left to the GM to enforce outside the pursuit card — the wfrp4e system's own condition handling already covers the mechanics.
 
 **Quarry are always tracked individually in complex mode.** SPEC permits collapsing a tight group into a single Distance until one member leads by more than 16 yards. The module skips that simplification — every Quarry has its own position. Collapsing a group on the card would mostly add visual noise to the per-participant view.
-
-**Large Log: Drive failure blocks progress instead of applying Prone.** SPEC states that failing the Large Log obstacle applies the Prone condition to "the participant or their mount" regardless of skill used. The module treats a Drive failure differently — a vehicle cannot fall Prone, so the driver is instead shown to stop and clear the log from the road, and the obstacle blocks their progress for that round (they do not advance past it). Ride failure correctly applies Prone to the mount rather than the rider.
 
 **Breaking-from-Combat head starts are entered manually.** SPEC lists method-specific starting distances (Using Advantage / Using Dodge / Fleeing, plus an optional Athletics test on the flee path). The module exposes a free-form starting-distance input on the setup card and trusts the GM to pick the right value, rather than embedding the entire combat-disengage flow.
 
