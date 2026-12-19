@@ -47,11 +47,9 @@
 
     {{#each combined}}{{#if isActiveTurn}}{{#unless skipsRoll}}
     <footer class="pursuit-footer">
-        {{#if @root.isGM}}
         <button type="button" class="pursuit-roll-btn gm-only" data-action="createObstacle" data-token-uuid="{{tokenUuid}}">
             {{localize "PURSUITS.CreateObstacle"}}
         </button>
-        {{/if}}
         {{#if isProne}}
         <button type="button" class="pursuit-roll-btn pursuit-condition-btn" data-action="removeCondition" data-condition="prone" data-actor-uuid="{{actorUuid}}" data-token-uuid="{{tokenUuid}}">
             {{localize "PURSUITS.StandUp"}}

@@ -1,4 +1,4 @@
-import { getMount, setCondition } from "../chat/pursuit-shared.mjs";
+import { getMount, isSuccess, setCondition } from "../chat/pursuit-shared.mjs";
 
 async function _applyFallDamage(uuid, yards, name) {
     const actor = await fromUuid(uuid);
@@ -12,6 +12,7 @@ async function _applyFallDamage(uuid, yards, name) {
         minimumOne: false,
         suppressMsg: true,
     });
+    if (finalDamage > tb) await actor.addCondition("prone");
     await ChatMessage.create({
         content: `<div class="pursuit-card pursuit-notification"><p><strong>${name}</strong> falls ${yards} yard(s)! Suffers ${finalDamage} Wounds (d10 ${d10} + ${yards * 3} − TB ${tb}).</p></div>`,
     });
@@ -140,7 +141,7 @@ export const OBSTACLE_TABLE = [
         automaticConsequences: true,
         consequences: {
             "Athletics": async (uuid, navSl, _entry, name) => {
-                if (navSl > -3) return;
+                if (navSl > -4) return;
                 await _applyFallDamage(uuid, 2, name);
             },
         },
@@ -266,7 +267,7 @@ export const OBSTACLE_TABLE = [
         testToNavigateUnperceived: "Very Hard (−30) Athletics Test",
         navigateSkill: "Athletics",
         navigateDifficulty: "average",
-        navigateDifficultyUnperceived: "veryHard",
+        navigateDifficultyUnperceived: "vhard",
         consequencesText: "The participant tumbles through the floorboards. They suffer from a fall of 3 yards.",
         automaticConsequences: true,
         consequences: {
@@ -338,7 +339,7 @@ export const OBSTACLE_TABLE = [
                 if (!test) return;
                 await test.roll();
                 const sl = Number(test.result?.SL ?? 0);
-                if (sl < 0) {
+                if (!isSuccess(sl)) {
                     await actor.addCondition("surprised");
                     await ChatMessage.create({
                         content: `<div class="pursuit-card pursuit-notification"><p><strong>${name}</strong> is startled by the torrent of cabbages and gains the Surprised Condition!</p></div>`,

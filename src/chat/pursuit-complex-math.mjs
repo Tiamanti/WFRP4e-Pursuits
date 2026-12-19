@@ -1,4 +1,4 @@
-import { deleteMessages } from "./pursuit-shared.mjs";
+import { deleteMessages, isSuccess } from "./pursuit-shared.mjs";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Turn order
@@ -31,11 +31,22 @@ export function _isActiveComplexTurn(data, tokenUuid) {
 // Display helpers
 // ─────────────────────────────────────────────────────────────────────────────
 
-export function _getMovePenalty(move) {
-    if (move === 3) return "(+0)";
-    if (move === 2) return "(-20)";
-    if (move === 1) return "(-30)";
-    return null;
+/** Slow characters have harder Athletics Tests. Mounts and vehicles do not. */
+export function _moveDifficulty(move, skill) {
+    if (skill !== "Athletics" || move >= 4) return "average";
+    if (move === 3) return "challenging";
+    if (move === 2) return "hard";
+    return "vhard";
+}
+
+export function _getMovePenalty(move, skill) {
+    return { challenging: "(+0)", hard: "(-20)", vhard: "(-30)" }[_moveDifficulty(move, skill)] ?? null;
+}
+
+/** Opposed Strength Test against something with the given Strength. The higher Strength wins a tie. */
+export function _escapesEntanglement(sl, strength, opposingStrength, opposingRoll) {
+    const opposingSl = Math.floor(opposingStrength / 10) - Math.floor(opposingRoll / 10);
+    return sl > opposingSl || (sl === opposingSl && strength > opposingStrength);
 }
 
 export function _pursuerStatusText(pursuer, quarry, ignoredPairs = []) {
@@ -61,8 +72,7 @@ export function _complexDistanceMoved(sl, move) {
     const runYards = move * 4;
     const base     = Math.max(1, Math.floor(runYards / 10));
     if (sl >= 4)  return base + 1;
-    // sl >= 0 is insufficient: Number("-0") === -0, and -0 >= 0 is true in JS.
-    if (sl > 0 || (sl === 0 && !Object.is(sl, -0)))  return base;
+    if (isSuccess(sl)) return base;
     if (sl >= -2) return Math.max(0, base - 1);
     return 0; // -3 to -4: halts; -5+: falls
 }

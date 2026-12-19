@@ -63,7 +63,7 @@ export async function renderComplexRoundContent({
             isQuarry:             true,
             isPursuer:            false,
             moveBonus:            0,
-            movePenalty:          _getMovePenalty(q.move),
+            movePenalty:          _getMovePenalty(q.move, q.skill),
             statusText:           game.i18n.format("PURSUITS.NeedsToEscape", { distance: distToEscape }),
             sl:                   q.lastSl ?? null,
             hasResult:            q.lastSl !== null && q.lastSl !== undefined,
@@ -82,7 +82,7 @@ export async function renderComplexRoundContent({
             isQuarry:             false,
             isPursuer:            true,
             moveBonus:            0,
-            movePenalty:          _getMovePenalty(p.move),
+            movePenalty:          _getMovePenalty(p.move, p.skill),
             statusText:           _pursuerStatusText(p, quarry, ignoredPairs),
             sl:                   p.lastSl ?? null,
             hasResult:            p.lastSl !== null && p.lastSl !== undefined,
@@ -132,7 +132,6 @@ export async function renderComplexRoundContent({
             pursuitSkill,
             positionDiagram,
             obstacles,
-            isGM: game.user.isGM,
         }
     );
 }

@@ -35,10 +35,9 @@ export async function getTokenData(fw, name, skillName = "Athletics") {
 }
 
 // Maps actor move to the difficulty modifier applied by complex _onRollSkill.
-// average=+20, challenging=0, hard=-30, veryHard=-40
 function _moveModifier(move) {
-    if (move <= 1) return -40
-    if (move <= 2) return -30
+    if (move <= 1) return -30
+    if (move <= 2) return -20
     if (move <= 3) return 0
     return 20
 }

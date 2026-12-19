@@ -7,15 +7,14 @@ export async function renderSimpleRoundContent({
     slResults = [], skippedUuids = [],
     escaped: escapedOverride = null, caught: caughtOverride = null,
 }) {
-    const minQuarryMove  = quarry.length   ? Math.min(...quarry.map(q => q.move))   : 4;
-    const minPursuerMove = pursuers.length ? Math.min(...pursuers.map(p => p.move)) : 4;
+    const slowestMove    = _slowestMove(quarry, pursuers);
     const slArray = Array.isArray(slResults) ? slResults : [];
 
     const quarryWithBonus = await Promise.all(quarry.map(async q => {
         const actor = q.actorUuid ? await fromUuid(q.actorUuid) : null;
         return {
             ...q,
-            moveBonus:   Math.max(0, q.move - minPursuerMove),
+            moveBonus:   q.move - slowestMove,
             movePenalty: null,
             statusText:  null,
             sl:          slArray.find(r => r.tokenUuid === q.tokenUuid)?.sl ?? null,
@@ -29,7 +28,7 @@ export async function renderSimpleRoundContent({
         const actor = p.actorUuid ? await fromUuid(p.actorUuid) : null;
         return {
             ...p,
-            moveBonus:   Math.max(0, p.move - minQuarryMove),
+            moveBonus:   p.move - slowestMove,
             movePenalty: null,
             statusText:  null,
             sl:          slArray.find(r => r.tokenUuid === p.tokenUuid)?.sl ?? null,
@@ -65,6 +64,11 @@ export async function renderSimpleRoundContent({
     );
 }
 
+/** Everyone's movement bonus is measured against the slowest character in the pursuit. */
+function _slowestMove(quarry, pursuers) {
+    return Math.min(...[...quarry, ...pursuers].map(p => p.move));
+}
+
 export function _simpleRoundResolvable(quarry, pursuers) {
     const all = [...quarry, ...pursuers];
     if (!all.length) return false;
@@ -74,14 +78,13 @@ export function _simpleRoundResolvable(quarry, pursuers) {
 export function _simpleResolutionDelta({ quarry, pursuers, slResults, distance, escapeDistance }) {
     const slArray        = Array.isArray(slResults) ? slResults : [];
     const slByUuid       = Object.fromEntries(slArray.map(r => [r.tokenUuid, r.sl]));
-    const minQuarryMove  = quarry.length   ? Math.min(...quarry.map(q => q.move))   : 4;
-    const minPursuerMove = pursuers.length ? Math.min(...pursuers.map(p => p.move)) : 4;
-    const effectiveQuarrySLs  = quarry.map(q => (slByUuid[q.tokenUuid] ?? 0) + Math.max(0, q.move - minPursuerMove));
-    const effectivePursuerSLs = pursuers.map(p => (slByUuid[p.tokenUuid] ?? 0) + Math.max(0, p.move - minQuarryMove));
+    const slowestMove    = _slowestMove(quarry, pursuers);
+    const effectiveQuarrySLs  = quarry.map(q => (slByUuid[q.tokenUuid] ?? 0) + q.move - slowestMove);
+    const effectivePursuerSLs = pursuers.map(p => (slByUuid[p.tokenUuid] ?? 0) + p.move - slowestMove);
     const quarryBest  = effectiveQuarrySLs.length  ? Math.min(...effectiveQuarrySLs)  : 0;
     const pursuerBest = effectivePursuerSLs.length ? Math.max(...effectivePursuerSLs) : 0;
     const newDistance = Math.max(0, Math.min(escapeDistance, distance + (quarryBest - pursuerBest)));
-    return { newDistance, effectiveQuarrySLs, effectivePursuerSLs, slByUuid, minQuarryMove, minPursuerMove };
+    return { newDistance, effectiveQuarrySLs, effectivePursuerSLs, slByUuid, slowestMove };
 }
 
 export async function resolveSimpleRound(message, data) {
@@ -93,7 +96,7 @@ export async function resolveSimpleRound(message, data) {
     const round          = data.round         ?? 1;
     const newRound       = round + 1;
 
-    const { newDistance, effectiveQuarrySLs, effectivePursuerSLs, slByUuid, minQuarryMove, minPursuerMove } =
+    const { newDistance, effectiveQuarrySLs, effectivePursuerSLs, slByUuid, slowestMove } =
         _simpleResolutionDelta({ quarry, pursuers, slResults: slArray, distance, escapeDistance });
 
     const multiQuarryCatch  = newDistance <= 0 && quarry.length > 1;
@@ -109,13 +112,13 @@ export async function resolveSimpleRound(message, data) {
         quarry: quarry.map((q, i) => ({
             name:        q.name,
             sl:          slByUuid[q.tokenUuid] ?? 0,
-            moveBonus:   Math.max(0, q.move - minPursuerMove),
+            moveBonus:   q.move - slowestMove,
             effectiveSl: effectiveQuarrySLs[i],
         })),
         pursuers: pursuers.map((p, i) => ({
             name:        p.name,
             sl:          slByUuid[p.tokenUuid] ?? 0,
-            moveBonus:   Math.max(0, p.move - minQuarryMove),
+            moveBonus:   p.move - slowestMove,
             effectiveSl: effectivePursuerSLs[i],
         })),
     };

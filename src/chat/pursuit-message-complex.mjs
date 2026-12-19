@@ -1,4 +1,4 @@
-import { conditionHolders, setCondition, updateMessage, REROLL_SOCKET } from "./pursuit-shared.mjs";
+import { conditionHolders, findSkillName, isSuccess, setCondition, updateMessage, REROLL_SOCKET } from "./pursuit-shared.mjs";
 import { renderComplexRoundContent } from "./pursuit-complex-render.mjs";
 import { onExcludePair, onIgnoreQuarry, onEndPursuit } from "./pursuit-complex-catch.mjs";
 import { applyComplexAction, _isActiveComplexTurn } from "./pursuit-round-complex.mjs";
@@ -6,6 +6,7 @@ import {
     _onJoinQuarry, _onJoinPursuers, _onRemoveParticipant,
     _onRollInitiative, _onStart,
 } from "./pursuit-complex-setup.mjs";
+import { _escapesEntanglement, _moveDifficulty } from "./pursuit-complex-math.mjs";
 import { checkExhaustion } from "./exhaustion.mjs";
 import { handlePerceptionReroll } from "./obstacles.mjs";
 import { applySimpleReroll } from "./pursuit-message-simple.mjs";
@@ -75,13 +76,9 @@ async function _onRollSkill(message, ev, target) {
     const skillName      = participant?.skill ?? "Athletics";
     const move           = participant?.move ?? 4;
 
-    let difficulty;
-    if      (move <= 1) difficulty = "veryHard";
-    else if (move <= 2) difficulty = "hard";
-    else if (move <= 3) difficulty = "challenging";
-    else                difficulty = "average";
+    const difficulty     = _moveDifficulty(move, skillName);
 
-    const test = await actor.setupSkill(skillName, { appendTitle: "  - Pursuit", skipTargets: true, fields: { difficulty } });
+    const test = await actor.setupSkill(findSkillName(actor, skillName), { appendTitle: "  - Pursuit", skipTargets: true, fields: { difficulty } });
     if (!test) return;
     await test.roll();
     const sl = Number(test.result?.SL ?? 0);
@@ -150,15 +147,15 @@ async function _onRollStrengthEscape(message, ev, target) {
     const actorSl = Number(test.result?.SL ?? 0);
 
     const thresholdRoll = Math.floor(Math.random() * 100) + 1;
-    const thresholdSl   = Math.floor((thresholdRoll - threshold) / 10);
+    const strength      = holder.system.characteristics.s.value;
 
-    const freed = actorSl > thresholdSl;
+    const freed = _escapesEntanglement(actorSl, strength, threshold, thresholdRoll);
     if (freed) await setCondition(holder, "entangled", false);
 
     const pName = holder === actor ? (participant?.name ?? actor.name) : holder.name;
     const resultMsg = freed
         ? `<strong>${pName}</strong> breaks free from entanglement!`
-        : `<strong>${pName}</strong> fails to break free (SL ${actorSl} vs. ${thresholdSl}) and remains entangled.`;
+        : `<strong>${pName}</strong> fails to break free (SL ${actorSl}, opposed by Strength ${threshold} rolling ${thresholdRoll}) and remains entangled.`;
     await ChatMessage.create({
         content: `<div class="pursuit-card pursuit-notification"><p>${resultMsg}</p></div>`,
     });
@@ -248,8 +245,7 @@ async function _onRollPerception(message, ev, target) {
     await test.roll();
 
     const sl        = Number(test.result?.SL ?? 0);
-    // sl >= 0 is insufficient: Number("-0") === -0, and -0 >= 0 is true in JS.
-    const passed    = sl > 0 || (sl === 0 && !Object.is(sl, -0));
+    const passed    = isSuccess(sl);
     const messageId = test.context?.messageId;
 
     if (passed) obs.perceivedBy = [...obs.perceivedBy, tokenUuid];
@@ -356,7 +352,7 @@ export async function onTestRolled(test) {
             if (newMsg.type !== "test") return;
             Hooks.off("createChatMessage", captureId);
             const payload = isPerceptionReroll
-                ? { isPerceptionReroll: true, pursuitMsgId, entryTokenUuid, obstacleId: perceptionObsId, newSl, passed: newSl >= 0, newMessageId: newMsg.id }
+                ? { isPerceptionReroll: true, pursuitMsgId, entryTokenUuid, obstacleId: perceptionObsId, newSl, passed: isSuccess(newSl), newMessageId: newMsg.id }
                 : { pursuitType, pursuitMsgId, entryTokenUuid, newSl, newMessageId: newMsg.id };
             if (game.user.isGM) {
                 await dispatchReroll(payload);

@@ -122,9 +122,9 @@ describe("OBSTACLE_TABLE consequence functions", () => {
     });
 
     describe("Closed Gate", () => {
-        it("does not apply fall damage when navSl = -2 (not an impressive failure)", async () => {
+        it("does not apply fall damage when navSl = -3 (not an impressive failure)", async () => {
             const entry = obstacleByName("Closed Gate");
-            await entry.consequences["Athletics"]("Actor.test", -2, entry, "Hero");
+            await entry.consequences["Athletics"]("Actor.test", -3, entry, "Hero");
             expect(actor.applyBasicDamage).not.toHaveBeenCalled();
             expect(ChatMessage.create).not.toHaveBeenCalled();
         });
@@ -135,9 +135,9 @@ describe("OBSTACLE_TABLE consequence functions", () => {
             expect(actor.applyBasicDamage).not.toHaveBeenCalled();
         });
 
-        it("applies a 2-yard fall when navSl = -3 (impressive failure boundary)", async () => {
+        it("applies a 2-yard fall when navSl = -4 (impressive failure boundary)", async () => {
             const entry = obstacleByName("Closed Gate");
-            await entry.consequences["Athletics"]("Actor.test", -3, entry, "Hero");
+            await entry.consequences["Athletics"]("Actor.test", -4, entry, "Hero");
             expect(actor.applyBasicDamage).toHaveBeenCalledOnce();
             const { content } = ChatMessage.create.mock.calls[0][0];
             expect(content).toContain("falls 2 yard");
@@ -258,6 +258,16 @@ describe("OBSTACLE_TABLE consequence functions", () => {
             expect(ChatMessage.create).toHaveBeenCalledOnce();
         });
 
+        it("adds surprised on a marginal failure (SL = -0)", async () => {
+            actor.setupCharacteristic = vi.fn().mockResolvedValue({
+                roll:   vi.fn().mockResolvedValue(undefined),
+                result: { SL: "-0" },
+            });
+            const entry = obstacleByName("Unattended Cart Full of Cabbages");
+            await entry.consequences["Athletics"]("Actor.test", -1, entry, "Hero");
+            expect(actor.addCondition).toHaveBeenCalledWith("surprised");
+        });
+
         it("does not add surprised when Initiative roll passes (SL = 0)", async () => {
             actor.setupCharacteristic = vi.fn().mockResolvedValue({
                 roll:   vi.fn().mockResolvedValue(undefined),
@@ -313,6 +323,19 @@ describe("OBSTACLE_TABLE consequence functions", () => {
             expect(opts.damageType).toBe(game.wfrp4e.config.DAMAGE_TYPE.IGNORE_AP);
             expect(opts.minimumOne).toBe(false);
             expect(opts.suppressMsg).toBe(true);
+        });
+
+        it("knocks prone only when more Wounds are suffered than the Toughness Bonus", async () => {
+            const entry = obstacleByName("Rotten Floorboards");
+            // 9 + d10 damage less TB 2 leaves at least 8 Wounds.
+            await entry.consequences["Athletics"]("Actor.test", -1, entry, "Hero");
+            expect(actor.addCondition).toHaveBeenCalledWith("prone");
+
+            // At most 19 damage less TB 10 leaves 9 Wounds.
+            const tough = makeActor(10);
+            fromUuid.mockImplementation(async () => tough);
+            await entry.consequences["Athletics"]("Actor.test", -1, entry, "Hero");
+            expect(tough.addCondition).not.toHaveBeenCalled();
         });
 
         it("chat message shows correct yards and formula components", async () => {
@@ -406,10 +429,10 @@ describe("applyComplexAction — obstacle consequence dispatch", () => {
         expect(actorStub.applyBasicDamage).not.toHaveBeenCalled();
     });
 
-    it("Closed Gate: impressive failure (navSl = -3) triggers a 2-yard fall", async () => {
+    it("Closed Gate: impressive failure (navSl = -4) triggers a 2-yard fall", async () => {
         actorStub.setupSkill = vi.fn().mockResolvedValue({
             roll:   vi.fn().mockResolvedValue(undefined),
-            result: { SL: "-3" },
+            result: { SL: "-4" },
         });
 
         const data = baseData({

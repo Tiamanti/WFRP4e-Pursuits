@@ -1,4 +1,4 @@
-import { test } from "../fw.mjs"
+import { expect, test } from "../fw.mjs"
 import { WAIT_TIMEOUT } from "../timeouts.mjs"
 import {
     getComplexTokenData, joinPursuit, rollForSL, rollInitiativeOrdered,
@@ -197,6 +197,10 @@ test.describe("complex pursuit: exhaustion thresholds", () => {
 
             await fw.waitFor(() =>
                 game.actors.getName("Quarry 1").hasCondition("fatigued") ? true : null, WAIT_TIMEOUT)
+            // Toughness 20, Very Easy (+60)
+            const target = await fw.executeInFoundry(() =>
+                game.messages.contents.findLast(m => m.type === "test").system.test.target)
+            expect(target).toBe(80)
         })
     }
 })

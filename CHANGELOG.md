@@ -17,6 +17,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Foundry 14 is now the minimum version. Verified with 14.371.
 
 ### Fixed
+- Very Easy and Very Hard tests were rolled at +0: Move 1 characters, unseen Rotten Floorboards and the round 10 and 23 exhaustion tests.
+- Ride and Drive now use the character's specialisation, such as Ride (Horse), instead of the bare characteristic.
+- Untangling was easier against stronger entanglements. It is now a normal opposed Strength Test.
+- Movement bonuses in simple pursuits are measured against the slowest character in the pursuit, not the slowest opponent.
+- A marginal failure (-0 SL) now counts as a failure for exhaustion, cabbages and rerolled Perception tests.
+- Rerolling an obstacle's Perception test no longer causes an error.
+- Closed Gate causes a fall at -4 SL instead of -3, and falls knock Prone when they cause more Wounds than the Toughness Bonus.
+- Slow mounts and vehicles no longer make Ride and Drive tests harder.
+- The GM's Create Obstacle button no longer disappears after a player's action.
 - A Prone or Entangled mount now stops its rider until they use Stand Up / Untangle.
 - Stand Up and Untangle no longer avoid the exhaustion test due that turn.
 - Automatic obstacle consequences now depend on the participant's pursuit skill, so riders and drivers no longer suffer those meant for characters on foot.

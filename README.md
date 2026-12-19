@@ -20,7 +20,7 @@ As GM, start a pursuit with the running figure button in the token controls on t
 A single Distance value tracks the chase from `0` (caught) to `10` (escaped).
 
 - Quarry and Pursuers joined via selected/targeted tokens; per-participant skill (Athletics / Ride / Drive) and Move Rating override for mounts and vehicles
-- Movement bonus SL applied automatically from the gap between the faster and slower sides
+- Movement bonus SL applied automatically, measured against the slowest character in the pursuit
 - Resolution compares the worst Quarry roll against the best Pursuer roll (per the SPEC)
 - **Resolve Round** stays disabled until every participant has either rolled, pressed **Skip**, or been skipped via Stand Up / Untangle
 - **Skip** counts as SL 0; the participant can still roll before the round is resolved
@@ -37,7 +37,7 @@ Per-character position tracking, initiative-ordered turns, individual catches.
 - Environment-driven escape distance: Busy city (`3`), Woodland (`5`), Village (`7`, default), Meadow (`10`), Desert (`13`)
 - Initiative-ordered rolls; only the currently-active participant shows a roll button, and the server-side roll handler rejects out-of-turn attempts
 - Character Progress Table encoded in `_complexDistanceMoved`: `floor(Move × 4 / 10)` adjusted by SL band, `+1` on a sprint, `-1` on a stumble, `0` on `−3..−4`, `0` plus auto-applied Prone on `−5` or worse
-- Move-based difficulty applied at roll time: Move ≤1 Very Hard, ≤2 Hard, ≤3 Challenging, otherwise Average — matches the SPEC penalty table
+- Move-based difficulty applied at roll time: Move ≤1 Very Hard, ≤2 Hard, ≤3 Challenging, otherwise Average. This applies to Athletics only, not to mounts and vehicles
 - Mid-round catches: when a Pursuer rolls past a Quarry's position, a catch dialog posts with three options — **Exclude pair** (engage in combat, remove both), **Ignore quarry** (race past, recorded so the same Pursuer auto-ignores them next round), **End pursuit**
 - Individual Quarry escape and "left behind" notifications when they pull beyond the escape distance or drop behind every Pursuer
 - Per-pursuer status text reflects their closest *non-ignored* Quarry — so an Ignored pair stops showing "has caught up" once the GM resolves it

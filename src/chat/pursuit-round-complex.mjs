@@ -1,4 +1,4 @@
-import { updateMessage, deleteMessages } from "./pursuit-shared.mjs";
+import { updateMessage, deleteMessages, findSkillName, isSuccess } from "./pursuit-shared.mjs";
 import { renderComplexRoundContent, _isPerceptionPending } from "./pursuit-complex-render.mjs";
 import {
     _complexDistanceMoved, _matchPursuerToQuarry,
@@ -26,14 +26,11 @@ async function _handleObstacleNavigation(actor, obstacle, perceived) {
     const difficulty = perceived
         ? (obstacle.navigateDifficulty ?? "average")
         : (obstacle.navigateDifficultyUnperceived ?? obstacle.navigateDifficulty ?? "average");
-    const test = await actor.setupSkill(skill, { appendTitle: " - Navigate Obstacle", skipTargets: true, fields: { difficulty } });
+    const test = await actor.setupSkill(findSkillName(actor, skill), { appendTitle: " - Navigate Obstacle", skipTargets: true, fields: { difficulty } });
     if (!test) return { passed: false };
     await test.roll();
     const sl = Number(test.result?.SL ?? 0);
-    // sl >= 0 is insufficient: Number("-0") === -0, and -0 >= 0 is true in JS.
-    // A marginal fail (roll > skill, same tens bracket) produces SL="-0" which must be a fail.
-    const passed = sl > 0 || (sl === 0 && !Object.is(sl, -0));
-    return { passed, sl };
+    return { passed: isSuccess(sl), sl };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

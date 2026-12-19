@@ -1,3 +1,5 @@
+import { isSuccess } from "./pursuit-shared.mjs";
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Exhaustion
 // ─────────────────────────────────────────────────────────────────────────────
@@ -32,8 +34,8 @@ function _modifierLabel(modifier) {
     return game.i18n.localize(_MODIFIER_LABEL_KEYS[String(modifier)] ?? String(modifier));
 }
 
-function _enduranceDifficultyFields(modifier) {
-    const namedMap = { 60: "veryEasy", 40: "easy", 20: "average", 0: "challenging", "-10": "difficult", "-20": "hard", "-30": "veryHard" };
+export function _enduranceDifficultyFields(modifier) {
+    const namedMap = { 60: "veasy", 40: "easy", 20: "average", 0: "challenging", "-10": "difficult", "-20": "hard", "-30": "vhard" };
     const name = namedMap[String(modifier)];
     return name ? { difficulty: name } : { difficulty: "challenging", modifier };
 }
@@ -53,7 +55,7 @@ export async function checkExhaustion(actor, participant, actionsTaken) {
         if (!test) return;
         await test.roll();
         const sl = Number(test.result?.SL ?? 0);
-        if (sl < 0) await actor.addCondition("fatigued");
+        if (!isSuccess(sl)) await actor.addCondition("fatigued");
     } else {
         const msgKey = skill === "Ride" ? "PURSUITS.ExhaustionMountMessage" : "PURSUITS.ExhaustionVehicleMessage";
         const content = `<div class="pursuit-card pursuit-notification"><p>${game.i18n.format(msgKey, { name: `<strong>${participant.name}</strong>`, modifier: `<strong>${modLabel}</strong>` })}</p><p>${game.i18n.localize("PURSUITS.ExhaustionCharmAnimalNote")}</p></div>`;

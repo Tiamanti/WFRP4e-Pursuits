@@ -17,6 +17,21 @@ export function deleteMessages(ids) {
     }
 }
 
+/** A failed test can have SL "-0", and -0 >= 0 is true in JS. */
+export function isSuccess(sl) {
+    return sl > 0 || Object.is(sl, 0);
+}
+
+/**
+ * Pursuit skills are plain "Ride" or "Drive", while characters have specialisations such as "Ride (Horse)".
+ * @returns {string} name of the actor's best matching skill
+ */
+export function findSkillName(actor, skill) {
+    const matches = (actor.itemTypes?.skill ?? []).filter(i => i.name === skill || i.name.startsWith(`${skill} (`));
+    const total   = i => i.system.total.value;
+    return matches.reduce((best, i) => !best || total(i) > total(best) ? i : best, null)?.name ?? skill;
+}
+
 /** @returns {Actor|null} the actor this one is riding */
 export function getMount(actor) {
     if (!actor?.system?.isMounted) return null;

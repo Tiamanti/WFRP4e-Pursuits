@@ -1,3 +1,6 @@
+import { renderComplexRoundContent } from "./pursuit-complex-render.mjs";
+import { updateMessage } from "./pursuit-shared.mjs";
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Obstacles
 // ─────────────────────────────────────────────────────────────────────────────

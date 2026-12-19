@@ -58,6 +58,8 @@ async function fallAndStandUp(fw, as, { rider, quarry }) {
     await waitForCondition(fw, "Horse", "prone", false)
     await fw.waitForSelector(`${CARD} [data-action="rollSkill"][data-token-uuid="${quarry.tokenUuid}"]`)
     expect((await getRider(fw)).position).toBe(position)
+    // The card was last rendered by the rider's client, which must not cost the GM their button.
+    await fw.waitForSelector(`${CARD} [data-action="createObstacle"]`)
 }
 
 test.describe("complex pursuit: mounts", () => {

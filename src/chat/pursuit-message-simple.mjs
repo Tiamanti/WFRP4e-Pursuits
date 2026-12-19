@@ -1,4 +1,4 @@
-import { conditionHolders, setCondition, updateMessage } from "./pursuit-shared.mjs";
+import { conditionHolders, findSkillName, setCondition, updateMessage } from "./pursuit-shared.mjs";
 import { renderSimpleRoundContent, resolveSimpleRound, _simpleRoundResolvable } from "./pursuit-round-simple.mjs";
 import { _onJoinQuarry, _onJoinPursuers, _onRemoveParticipant, _onStart } from "./pursuit-simple-setup.mjs";
 import { _onAbandonQuarry, _onIgnoreCaptured, _onCapturedBySome, _onDoneCaptureSelect, _onEndSimplePursuit } from "./pursuit-simple-capture.mjs";
@@ -99,7 +99,7 @@ async function _onRollSkill(message, ev, target) {
     const participant    = allParticipants.find(p => p.tokenUuid === tokenUuid);
     const skillName      = participant?.skill ?? "Athletics";
 
-    const test = await actor.setupSkill(skillName, { appendTitle: " - Pursuit", skipTargets: true });
+    const test = await actor.setupSkill(findSkillName(actor, skillName), { appendTitle: " - Pursuit", skipTargets: true });
     if (!test) return;
     await test.roll();
     const sl = Number(test.result?.SL ?? 0);
