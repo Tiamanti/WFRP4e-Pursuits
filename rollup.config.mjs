@@ -2,7 +2,8 @@ import fs from "fs"
 import copy from "rollup-plugin-copy-watch"
 
 let modulePath
-try {
+if (process.env.FOUNDRY_MODULE_OUT) modulePath = process.env.FOUNDRY_MODULE_OUT
+else try {
     const { default: foundryPath } = await import("./foundry-path.js")
     modulePath = foundryPath()
 } catch {

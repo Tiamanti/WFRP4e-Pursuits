@@ -8,5 +8,8 @@ docs/SPEC.md
 tests/e2e/config.mjs
 tests/e2e/test-data/
 test-data
+.foundry-test/
 playwright-report/
 test-results/
+
+.env

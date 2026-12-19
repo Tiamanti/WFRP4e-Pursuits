@@ -7,10 +7,8 @@ Chromium (Playwright).
 
 - Runner config: `vitest.e2e.config.mjs` (headless) and
   `playwright.config.mjs` (browser).
-- Token table & prerequisites: `tests/e2e/SETUP.md`. Requires a populated
-  `tests/e2e/config.mjs` (copy from `config.example.mjs`), a running Foundry
-  install, the wfrp4e system, the `wfrp4e-pursuits` module, and (for complex
-  flows) the `wfrp4e-up-in-arms` module.
+- Prerequisites: `tests/e2e/SETUP.md`.
+- World, package versions, settings and actors: `tests/e2e/test-config.mjs`.
 
 ## File map
 
@@ -33,7 +31,7 @@ Shared infrastructure:
 - `tests/e2e/fw.mjs` — exports `test` / `expect` for whichever runner is
   executing: `fw.headless.mjs` or `fw.browser.mjs`. Both clear chat and actor
   effects before every test.
-- `tests/e2e/setup.mjs` — one-shot setup script (`npm run setup:e2e`).
+- `tests/e2e/global-setup.*.mjs` — prepare the world and start the server.
 - `tests/e2e/timeouts.mjs` — centralised timeout constants (`BOOT_TIMEOUT`,
   `TEST_TIMEOUT`, `WAIT_TIMEOUT`). `vitest.e2e.config.mjs` and every test
   file import from here; bump values in one place.
@@ -373,8 +371,8 @@ the code but the wall-clock timing assumptions may bite:
 
 ## How to add a new e2e test
 
-1. If a new named token is needed, add it to the table in
-   `tests/e2e/SETUP.md` and to the test world.
+1. If a new named token is needed, add an actor to
+   `tests/e2e/test-config.mjs`.
 2. Prefer the helpers in `tests/e2e/helpers.mjs` over ad-hoc selectors —
    the project-specific ones (`waitForOutcome`, `waitForRowStatus`,
    `waitForParticipants`, …) encode the round card's DOM shape and will
@@ -393,8 +391,7 @@ the code but the wall-clock timing assumptions may bite:
 ## Running
 
 ```bash
-cp tests/e2e/config.example.mjs tests/e2e/config.mjs   # fill in paths
-npm run setup:e2e                                       # one-shot copy
+cp .env.example .env                                    # fill in your licence key
 npm run test:e2e                                        # full suite, headless
 npm run test:e2e:browser                                # full suite, Chromium
 npx vitest run --config vitest.e2e.config.mjs tests/e2e/simple/simple-catch.test.mjs

@@ -1,11 +1,10 @@
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, inject, test as vitestTest } from "vitest"
 import { HeadlessFoundry } from "foundryvtt-test-framework/headless"
-import config from "./config.mjs"
 import { resetActorEffects } from "./helpers.mjs"
 
 // Foundry's client boots once per worker process and is shared by every test file.
-const fw = await (globalThis.__headlessFoundry ??= new HeadlessFoundry({ ...config, ...inject("foundry") }).start())
+const fw = await (globalThis.__headlessFoundry ??= new HeadlessFoundry(inject("foundry")).start())
 
 /**
  * Mirrors the Playwright API the tests use, passing in the `fw` fixture.

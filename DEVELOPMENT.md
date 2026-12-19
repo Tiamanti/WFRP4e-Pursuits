@@ -45,13 +45,10 @@ npx vitest run tests/simple/flow.test.mjs     # one file
 
 ### End-to-end tests
 
-E2E tests use [`foundryvtt-test-framework`](https://github.com/Tiamanti/foundryvtt-test-framework) (sibling repo) to boot a real Foundry instance against a copied test world. Prerequisites and the required token table live in `tests/e2e/SETUP.md`.
+E2E tests use [`foundryvtt-test-framework`](https://github.com/Tiamanti/foundryvtt-test-framework) to install Foundry, build the world described in `tests/e2e/test-config.mjs`, and run against it. See `tests/e2e/SETUP.md`.
 
 ```bash
-cp tests/e2e/config.example.mjs tests/e2e/config.mjs
-# edit paths to match your environment
-
-npm run setup:e2e                                                                          # one-time: copies world + system + module + license
+cp .env.example .env                                                                       # one-time: fill in your Foundry licence key
 npm run test:e2e                                                                           # runs the full e2e suite
 npx vitest run --config vitest.e2e.config.mjs tests/e2e/simple/simple-catch.test.mjs       # one file
 ```

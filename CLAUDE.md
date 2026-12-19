@@ -12,7 +12,7 @@ npm run test:e2e # vitest, headless: real Foundry server + client on a simulated
 npm run test:e2e:browser # same tests in Chromium (playwright)
 ```
 
-E2E: requires `tests/e2e/config.mjs` (copy from `config.example.mjs`) and named tokens; see `tests/e2e/SETUP.md`. They test the build copied into `test-data/`, so run `npm run setup:e2e` after changing the module.
+E2E: needs only `.env` (see `.env.example`). The world, with versions, settings and actors, is defined in `tests/e2e/test-config.mjs`, then installed and built automatically. The module is rebuilt from source on every run. Never commit or upload `.foundry-test/`: it contains Foundry and paid content.
 
 ## Invariants
 

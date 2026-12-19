@@ -48,9 +48,6 @@ export default defineConfig({
         navigationTimeout: 30_000,
     },
 
-    // The Foundry server is spawned inside the worker fixture (not here)
-    // because it requires Foundry to be installed at config.foundryNodePath
-    // and the same boot sequence as the puppeteer-era framework.
     projects: [
         {
             name: "foundry-wfrp4e",

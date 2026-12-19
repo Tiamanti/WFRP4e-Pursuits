@@ -1,6 +1,5 @@
 import { test as base, expect } from "@playwright/test"
 import { FoundryTestFramework } from "foundryvtt-test-framework"
-import config from "./config.mjs"
 import { resetActorEffects } from "./helpers.mjs"
 
 /**
@@ -17,7 +16,7 @@ import { resetActorEffects } from "./helpers.mjs"
 export const test = base.extend({
     fw: [
         async ({}, use) => {
-            const fw = new FoundryTestFramework({ ...config, serverAlreadyRunning: true })
+            const fw = new FoundryTestFramework(JSON.parse(process.env.FOUNDRY_TEST_CONFIG))
             await fw.start()
 
             // Mirror browser errors into Node stdout — also visible in the trace.

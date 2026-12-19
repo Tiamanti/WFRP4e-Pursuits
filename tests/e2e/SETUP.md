@@ -1,52 +1,29 @@
 # E2E Test Setup
 
-## Prerequisites
+Foundry, the wfrp4e system, all modules and the test world are installed automatically. You need:
 
-- FoundryVTT running with the **wfrp4e** game system and **wfrp4e-pursuits** module active
-- A world with an active scene
+- Node.js 24.15+
+- A local Foundry installation, or its API key (see `.env.example`)
+- A Foundry licence whose account owns the WFRP4e Core Rulebook and Up in Arms
 
-See `config.example.mjs` for connection configuration. Copy it to `config.mjs` and fill in paths.
+```bash
+cp .env.example .env    # then fill it in
+npm run test:e2e
+```
 
-## Required Tokens
+The first run downloads everything and builds the world, which takes a few minutes. Later runs reuse it.
 
-All tokens must be placed on the active scene. Token names are matched exactly by `selectTokensByName`.
+A licence covers one running Foundry at a time, so close your own while tests run.
 
-| Token Name | Move | Athletics |
-|------------|------|-----------|
-| Quarry 1   | 4    | 40        |
-| Guard 1    | 4    | 40        |
-| Guard 2    | 4    | 40        |
-| Scout      | 4    | 40        |
-| Thief      | 3    | 40        |
-| Knight     | 5    | 40        |
-| Guard      | 4    | 40        |
+## The test world
 
-> **Note:** "Guard" is a separate token from "Guard 1" and "Guard 2".
+`test-config.mjs` describes the world: package versions, users, settings and actors. Each actor gets a token of the same name on the active scene, which is what `selectTokensByName` matches.
 
-## Actor Requirements
+To add an actor or change a setting, edit that file; the world is rebuilt on the next run. Every run starts from a fresh copy of it.
 
-Each actor needs:
+Versions are pinned. If newer ones exist, a notice is printed when the tests start.
 
-**Move** — set via `system.details.move.value` (the base move characteristic).
-
-**Athletics skill** — a Skill item with `name = "Athletics"` and a total value (`system.total.value`).
-If the item is missing the tests fall back to 40, so a skill item set to 40 is the simplest setup.
-
-The easiest way to create actors is to use the NPC type, set move on the Characteristics tab, and add a single Athletics skill item manually.
-
-## Required Users
-
-The test world must have at least two Foundry users:
-
-| Display Name | Role        | Password |
-|--------------|-------------|----------|
-| Gamemaster   | Gamemaster  | (none)   |
-| Player       | Player      | (none)   |
-| Player2      | Player      | (none)   |
-
-`Gamemaster` is the primary session (`loginUser` in config). 
-`Player` is used by the socket round-trip test (`playerUser` in config) and must own the **Guard 1** actor so the WFRP4e Reroll UI is available on their session.
-`Player2` is used by somne test (`playerUser2` in config) and must own the **Scout** actor so the WFRP4e Reroll UI is available on their session.
+`Player` must own **Guard 1** and `Player2` must own **Scout**, so that the WFRP4e Reroll option is available in their sessions.
 
 ## Running the Tests
 
@@ -61,16 +38,16 @@ npm run test:e2e:ui                                    # interactive UI mode
 npm run test:e2e:debug                                 # step through with Playwright inspector
 ```
 
-The tests use the module build copied into `test-data/`. After changing the module, run `npm run setup:e2e` again.
+The module is built from the current sources at the start of each run. In watch mode, restart after changing the module.
 
-Headless runs pick a free port, so your own Foundry can stay open. Browser runs use `foundryServerPort` and refuse to start if it is taken.
+Browser mode needs Chromium once: `npx playwright install chromium`.
 
 Tests run sequentially in a single Foundry instance (`workers: 1, fullyParallel: false`).
 Each worker starts and stops Foundry once for the whole run.
 
 ## Debugging a failed test
 
-Headless: the page HTML at the moment of failure is saved to `test-results/<test-name>.html`, and Foundry's console output to `test-data/Logs/headless-*.log`.
+Headless: the page HTML at the moment of failure is saved to `test-results/<test-name>.html`, and Foundry's console output to `.foundry-test/Logs/headless-*.log`.
 
 Browser: on any failed test, Playwright drops a `trace.zip` (full DOM/console/network timeline) and a final screenshot into `test-results/<test-name>/`. The HTML report (`npm run test:e2e:report`) links to both.
 
