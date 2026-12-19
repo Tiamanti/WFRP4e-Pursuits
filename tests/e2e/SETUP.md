@@ -47,7 +47,7 @@ Each worker starts and stops Foundry once for the whole run.
 
 ## Running on GitHub
 
-The `Tests` workflow runs unit tests on every pull request and push to `master`. The e2e tests run for version tags, or by hand from the Actions tab. They need the repository secrets `FOUNDRY_LICENSE_KEY`, `FOUNDRY_ACCEPT_EULA` and `FOUNDRY_API_KEY`. Close your own Foundry while they run.
+The `Tests` workflow runs unit tests on every pull request and push to `master`. The e2e tests run by hand from the Actions tab, and for version tags, where a release is only created if all tests pass. They need the repository secrets `FOUNDRY_LICENSE_KEY`, `FOUNDRY_ACCEPT_EULA` and `FOUNDRY_API_KEY`. Close your own Foundry while they run.
 
 ## Debugging a failed test
 

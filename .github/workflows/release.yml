@@ -7,26 +7,28 @@ on:
 name: Release
 
 jobs:
+  test:
+    name: Tests
+    uses: ./.github/workflows/test.yml
+    secrets: inherit
+
   build:
+    needs: test
     name: Create Release
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Extract Version From Tag
-        id: get_version
-        uses: battila7/get-version-action@v2
+        uses: actions/checkout@v7
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: 24
 
       - name: Install Dependencies
-        run: npm install
+        run: npm ci
 
       - name: Build Module
         run: npm run release
@@ -34,16 +36,14 @@ jobs:
       - name: Prepare dist files
         run: cp README.md LICENSE dist/
 
-      - name: Modify Module Manifest With Release-Specific Values
-        uses: microsoft/variable-substitution@v1
-        with:
-          files: './dist/module.json'
-        env:
-          version: ${{steps.get_version.outputs.version-without-v}}
-          url: https://github.com/${{github.repository}}
-          manifest: https://github.com/${{github.repository}}/releases/latest/download/module.json
-          download: https://github.com/${{github.repository}}/releases/download/${{steps.get_version.outputs.version}}/module.zip
-          bugs: https://github.com/${{github.repository}}/issues
+      - name: Set release values in the module manifest
+        run: |
+          REPO="https://github.com/$GITHUB_REPOSITORY"
+          jq --arg version "${GITHUB_REF_NAME#v}" \
+             --arg url "$REPO" \
+             --arg manifest "$REPO/releases/latest/download/module.json" \
+             --arg download "$REPO/releases/download/$GITHUB_REF_NAME/module.zip" \
+             '. + {$version, $url, $manifest, $download}' module.json > dist/module.json
 
       - name: Zip files
         run: |
@@ -54,37 +54,19 @@ jobs:
         uses: ncipollo/release-action@v1
         with:
           allowUpdates: true
-          name: Release ${{steps.get_version.outputs.version}}
+          name: Release ${{ github.ref_name }}
           token: ${{ secrets.GITHUB_TOKEN }}
           artifacts: './dist/module.json, ./dist/module.zip'
           tag: ${{ github.ref }}
 
-      - name: Get Module ID
-        id: moduleID
-        uses: notiz-dev/github-action-json-property@release
-        with:
-          path: './dist/module.json'
-          prop_path: 'id'
-
-      - name: Get minimum
-        id: minimum
-        uses: notiz-dev/github-action-json-property@release
-        with:
-          path: './dist/module.json'
-          prop_path: 'compatibility.minimum'
-
-      - name: Get verified
-        id: verified
-        uses: notiz-dev/github-action-json-property@release
-        with:
-          path: './dist/module.json'
-          prop_path: 'compatibility.verified'
-
-      - name: Foundry Release API
-        uses: fjogeleit/http-request-action@v1
-        with:
-          url: 'https://api.foundryvtt.com/_api/packages/release_version'
-          method: 'POST'
-          customHeaders: '{"Content-Type": "application/json", "Authorization": "${{ secrets.FOUNDRY_KEY }}"}'
-          data: '{"dry_run": false, "id": "${{steps.moduleID.outputs.prop}}", "release": {"version": "${{steps.get_version.outputs.version-without-v}}", "manifest": "https://github.com/${{github.repository}}/releases/download/${{steps.get_version.outputs.version}}/module.json", "notes": "https://github.com/${{github.repository}}/releases/tag/${{steps.get_version.outputs.version}}", "compatibility": {"minimum": "${{steps.minimum.outputs.prop}}", "verified": "${{steps.verified.outputs.prop}}"}}}'
-          preventFailureOnNoResponse: true
+      - name: Announce the release to Foundry
+        env:
+          FOUNDRY_KEY: ${{ secrets.FOUNDRY_KEY }}
+        run: |
+          REPO="https://github.com/$GITHUB_REPOSITORY"
+          jq --arg manifest "$REPO/releases/download/$GITHUB_REF_NAME/module.json" \
+             --arg notes "$REPO/releases/tag/$GITHUB_REF_NAME" \
+             '{dry_run: false, id, release: {version, $manifest, $notes, compatibility: (.compatibility | {minimum, verified})}}' \
+             dist/module.json > release.json
+          curl --silent --show-error --fail-with-body https://api.foundryvtt.com/_api/packages/release_version \
+            -H "Content-Type: application/json" -H "Authorization: $FOUNDRY_KEY" --data @release.json
