@@ -11,7 +11,7 @@ A [Foundry VTT](https://foundryvtt.com) module for the [Warhammer Fantasy Rolepl
 <td style="border:none;vertical-align:top"><img src="https://raw.githubusercontent.com/Tiamanti/WFRP4e-Pursuits/master/.github/assets/complex-flow.png" alt="Complex Flow" width="100%"></td>
 </tr></table>
 
-Start a pursuit with `/pursuit [simple|complex]`. A chat card lets you populate Quarry and Pursuers from selected/targeted tokens, set the starting distance and (for complex) the environment, then play it out round by round with per-participant skill rolls.
+As GM, start a pursuit with the running figure button in the token controls on the left, the chat command `/pursuit [simple|complex]`, or a [macro](#macros). A chat card lets you populate Quarry and Pursuers from selected/targeted tokens, set the starting distance and (for complex) the environment, then play it out round by round with per-participant skill rolls.
 
 ## Features
 
@@ -65,6 +65,16 @@ Implements the full SPEC threshold table (action counts 10 / 15 / 18 / 20 / 21 /
 - Prone / Entangled participants show **Stand Up** / **Untangle** in place of their roll button. Clicking it removes the condition and skips that participant's roll for the round.
 - Reroll capture works for both GM and player rolls, in both modes.
 - Setup, round, and catch cards localize via `languages/en.json`.
+
+## Macros
+
+Create a macro of type **Script** with:
+
+```js
+game.modules.get("wfrp4e-pursuits").api.startPursuit()
+```
+
+This asks for the type of pursuit. Pass `"simple"` or `"complex"` to skip the question. A macro of type **Chat** containing `/pursuit simple` works too.
 
 ## Design notes
 

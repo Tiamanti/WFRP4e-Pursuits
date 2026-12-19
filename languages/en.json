@@ -1,6 +1,6 @@
 {
   "PURSUITS.CommandDescription": "Start a Pursuit (type: simple | complex)",
-  "PURSUITS.GMOnly": "The /pursuit command is restricted to GMs.",
+  "PURSUITS.GMOnly": "Only GMs can start a Pursuit.",
   "PURSUITS.UpInArmsRequired": "Complex Pursuits require the Up in Arms module.",
   "PURSUITS.SelectTokens": "Select or target tokens before joining.",
   "PURSUITS.NeedBothSides": "Both Quarry and Pursuers must have participants.",

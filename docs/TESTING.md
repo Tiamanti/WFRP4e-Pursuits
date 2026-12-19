@@ -24,6 +24,7 @@ Chromium (Playwright).
 | `tests/e2e/complex/complex-escape.test.mjs` | 3 | end-of-round escape, off-by-one boundary, multi-quarry split outcome |
 | `tests/e2e/complex/complex-prone.test.mjs` | 4 | SL ≤ -5 applies prone, removeCondition → skip → auto-advance, prone blocks movement |
 | `tests/e2e/ui/roll-button.headless.test.mjs` | 2 | Example UI test: click Roll → `setupSkill` → dialog → SL on the card. Headless only (`*.headless.test.mjs`) |
+| `tests/e2e/ui/start-pursuit.headless.test.mjs` | 5 | Starting without typing: token controls button (GM only), `api.startPursuit` in script macros, `/pursuit` in chat macros |
 | `tests/e2e/complex/complex-reroll.test.mjs` | 5 | `_applyPositionDelta`, mid- and end-of-round reroll-triggered catches, last-actor reroll auto-advances |
 
 Shared infrastructure:

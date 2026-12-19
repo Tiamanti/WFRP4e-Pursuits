@@ -11,6 +11,30 @@ Hooks.once("setup", () => {
             callback: (type) => handlePursuitCommand(type),
         }
     });
+
+    // For macros: game.modules.get("wfrp4e-pursuits").api.startPursuit("simple")
+    game.modules.get("wfrp4e-pursuits").api = { startPursuit: handlePursuitCommand };
+});
+
+// The system only recognizes commands typed into chat, which arrive as HTML. Chat macros send plain text.
+Hooks.on("chatMessage", (log, text) => {
+    const command = /^\/pursuit(?:\s+(?<type>\S+))?\s*$/.exec(text);
+    if (!command || game.wfrp4e.commands.match(text)) return;
+    handlePursuitCommand(command.groups.type);
+    return false;
+});
+
+Hooks.on("getSceneControlButtons", (controls) => {
+    if (!controls.tokens) return;
+    controls.tokens.tools.pursuit = {
+        name: "pursuit",
+        title: "PURSUITS.StartPursuit",
+        icon: "fa-solid fa-person-running",
+        order: Object.keys(controls.tokens.tools).length,
+        button: true,
+        visible: game.user.isGM,
+        onChange: () => handlePursuitCommand(),
+    };
 });
 
 Hooks.once("ready", () => {
