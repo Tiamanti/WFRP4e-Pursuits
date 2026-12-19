@@ -11,8 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Skip** button next to the roll button. In a simple pursuit it counts as SL 0; in a complex pursuit the participant does not move.
 - Mounted characters join a pursuit with the Ride skill and their mount's Move already filled in. Both can be changed before the start.
 - Large Log: a failed Ride knocks the mount Prone, and a failed Drive stops the vehicle at the log for that round.
+- The Quarry can drop an obstacle behind them once per turn: find one with a Perception Test or use a trapping, then deploy it with an Athletics Test. Failing to deploy it costs the turn.
+- Riders and drivers test Ride or Drive at obstacles from the table, instead of Athletics or Climb.
+- Quicksand entangles, and grows stronger every round someone fails to escape it.
+- Crates of Merchandise: a failed Ride knocks the mount Prone.
+- Riders who fall from their mount get a message with a button for the GM to apply fall damage.
 
 ### Changed
+- An Unattended Cart Full of Cabbages blocks the way on a failure and becomes a cart and a mound of cabbages. A Bucket Full of Fish Guts becomes a slick.
+- The Strength of a haystack is rolled (2d10 + 20) instead of always being 31.
 - Roll buttons show a d20 icon instead of text.
 - Foundry 14 is now the minimum version. Verified with 14.371.
 
@@ -26,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Closed Gate causes a fall at -4 SL instead of -3, and falls knock Prone when they cause more Wounds than the Toughness Bonus.
 - Slow mounts and vehicles no longer make Ride and Drive tests harder.
 - The GM's Create Obstacle button no longer disappears after a player's action.
+- An obstacle that blocks the way no longer lets participants run into the next one, whatever order they were placed in.
 - A Prone or Entangled mount now stops its rider until they use Stand Up / Untangle.
 - Stand Up and Untangle no longer avoid the exhaustion test due that turn.
 - Automatic obstacle consequences now depend on the participant's pursuit skill, so riders and drivers no longer suffer those meant for characters on foot.

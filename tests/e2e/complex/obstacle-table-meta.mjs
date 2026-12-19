@@ -16,6 +16,6 @@ export const OBSTACLE_TABLE_META = [
     { name: "Rotten Floorboards",               isAutoPerceived: false, navigateSkill: "Athletics", blocksProgress: false },
     { name: "Workman on Ladder",                isAutoPerceived: true,  navigateSkill: "Athletics", blocksProgress: false },
     { name: "Unattended Cart",                  isAutoPerceived: true,  navigateSkill: "Climb",     blocksProgress: true  },
-    { name: "Unattended Cart Full of Cabbages", isAutoPerceived: true,  navigateSkill: "Climb",     blocksProgress: false },
+    { name: "Unattended Cart Full of Cabbages", isAutoPerceived: true,  navigateSkill: "Climb",     blocksProgress: true  },
     { name: "Scattered Mound of Cabbages",      isAutoPerceived: true,  navigateSkill: "Athletics", blocksProgress: false },
 ]

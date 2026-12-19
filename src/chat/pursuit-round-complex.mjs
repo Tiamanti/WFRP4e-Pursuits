@@ -5,6 +5,8 @@ import {
     _isActiveComplexTurn, _finalizePendingAction,
 } from "./pursuit-complex-math.mjs";
 import { postCatchMessage, postEscapeMessage, postLeftBehindMessage } from "./pursuit-complex-catch.mjs";
+import { postMountFall } from "./falls.mjs";
+import { createObstacleRecord } from "./obstacles.mjs";
 import { OBSTACLE_TABLE } from "../static/obstacles.mjs";
 
 // Re-export everything tests and message-complex currently import from here.
@@ -19,10 +21,17 @@ export { onExcludePair, onIgnoreQuarry, onEndPursuit, postCatchMessage } from ".
 // Obstacle navigation
 // ─────────────────────────────────────────────────────────────────────────────
 
-async function _handleObstacleNavigation(actor, obstacle, perceived) {
-    const skill = perceived
+/** The obstacle table assumes everyone is on foot: riders and drivers test their own skill instead. */
+function _navigateSkill(obstacle, perceived, pursuitSkill) {
+    const isFromTable = OBSTACLE_TABLE.some(e => e.name === obstacle.name);
+    if (isFromTable && pursuitSkill !== "Athletics") return pursuitSkill;
+    return perceived
         ? (obstacle.navigateSkill ?? "Athletics")
         : (obstacle.navigateSkillUnperceived ?? obstacle.navigateSkill ?? "Athletics");
+}
+
+async function _handleObstacleNavigation(actor, obstacle, perceived, pursuitSkill) {
+    const skill = _navigateSkill(obstacle, perceived, pursuitSkill);
     const difficulty = perceived
         ? (obstacle.navigateDifficulty ?? "average")
         : (obstacle.navigateDifficultyUnperceived ?? obstacle.navigateDifficulty ?? "average");
@@ -89,14 +98,18 @@ export async function applyComplexAction(message, liveData, tokenUuid, opts = {}
     //         can undo prone we applied this action without disturbing pre-existing conditions.
     //         Fresh actions start with the flag cleared — only the current action's SL governs.
     let pronedThisAction = isReroll ? (participant.pronedThisAction ?? false) : false;
+    let fallMessageId    = isReroll ? (participant.fallMessageId ?? null) : null;
     if (effectiveSl <= -5 && !pronedThisAction) {
         const actor = participant.actorUuid ? await fromUuid(participant.actorUuid) : null;
         await actor?.addCondition?.("prone");
         pronedThisAction = true;
+        if (participant.skill === "Ride") fallMessageId = await postMountFall(participant.actorUuid, participant.name);
     } else if (isReroll && effectiveSl > -5 && pronedThisAction) {
         const actor = participant.actorUuid ? await fromUuid(participant.actorUuid) : null;
         await actor?.removeCondition?.("prone");
         pronedThisAction = false;
+        if (fallMessageId) deleteMessages([fallMessageId]);
+        fallMessageId = null;
     }
 
     // step 4: position delta. _complexDistanceMoved(null) is undefined-behavior, so guard with prevSl null check.
@@ -108,7 +121,8 @@ export async function applyComplexAction(message, liveData, tokenUuid, opts = {}
     const prevPos = participant.position ?? 0;
 
     // Obstacle encounter check: has the participant crossed an obstacle they haven't navigated?
-    const liveObstacles = structuredClone(liveData.obstacles ?? []);
+    let liveObstacles = structuredClone(liveData.obstacles ?? []).sort((a, b) => a.position - b.position);
+    const transformed = new Map();
     let obstacleParticipantFields = {};
     if (liveObstacles.length > 0 && newPos > prevPos) {
         const actor = participant.actorUuid ? await fromUuid(participant.actorUuid) : null;
@@ -117,7 +131,7 @@ export async function applyComplexAction(message, liveData, tokenUuid, opts = {}
             if (newPos <= obs.position) continue;
             const perceived = obs.perceivedBy.includes(tokenUuid);
             const { passed, sl: navSl } = actor
-                ? await _handleObstacleNavigation(actor, obs, perceived)
+                ? await _handleObstacleNavigation(actor, obs, perceived, participant.skill ?? "Athletics")
                 : { passed: false, sl: 0 };
             if (!passed) {
                 if (obs.blocksProgress) newPos = obs.position;
@@ -144,16 +158,30 @@ export async function applyComplexAction(message, liveData, tokenUuid, opts = {}
                     await ChatMessage.create({ content: `<div class="pursuit-card pursuit-notification"><p>${failMsg}</p></div>` });
                 }
                 if (!obs.blocksProgress && !consequenceBlocksProgress) obs.navigatedBy = [...obs.navigatedBy, tokenUuid];
+                if (obstacleEntry?.becomes) transformed.set(obs.id, obstacleEntry.becomes);
             } else {
                 obs.navigatedBy = [...obs.navigatedBy, tokenUuid];
             }
         }
     }
 
+    for (const [id, names] of transformed) {
+        const old = liveObstacles.find(o => o.id === id);
+        const replacements = names.map(name => createObstacleRecord(
+            OBSTACLE_TABLE.find(e => e.name === name), old.position, [...quarryIn, ...pursuersIn], old.navigatedBy
+        ));
+        liveObstacles = liveObstacles.flatMap(o => o.id === id ? replacements : [o]);
+        const text = game.i18n.format("PURSUITS.ObstacleBecomes", {
+            obstacle: `<strong>${old.name}</strong>`,
+            result:   names.map(name => `<strong>${name}</strong>`).join(" + "),
+        });
+        await ChatMessage.create({ content: `<div class="pursuit-card pursuit-notification"><p>${text}</p></div>` });
+    }
+
     // Apply the position update + pronedThisAction to the rolling participant in both arrays.
     const applySelfUpdate = list => list.map(p =>
         p.tokenUuid === tokenUuid
-            ? { ...p, position: newPos, pronedThisAction }
+            ? { ...p, position: newPos, pronedThisAction, fallMessageId }
             : p
     );
     let updatedQuarry   = applySelfUpdate(quarryIn);

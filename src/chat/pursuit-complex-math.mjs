@@ -43,6 +43,15 @@ export function _getMovePenalty(move, skill) {
     return { challenging: "(+0)", hard: "(-20)", vhard: "(-30)" }[_moveDifficulty(move, skill)] ?? null;
 }
 
+/** How hard it is to find something to use as an obstacle. Busier surroundings have a lower escape distance. */
+export function _searchDifficulty(escapeDistance) {
+    if (escapeDistance <= 3)  return "easy";
+    if (escapeDistance <= 5)  return "average";
+    if (escapeDistance <= 7)  return "challenging";
+    if (escapeDistance <= 10) return "hard";
+    return "vhard";
+}
+
 /** Opposed Strength Test against something with the given Strength. The higher Strength wins a tie. */
 export function _escapesEntanglement(sl, strength, opposingStrength, opposingRoll) {
     const opposingSl = Math.floor(opposingStrength / 10) - Math.floor(opposingRoll / 10);

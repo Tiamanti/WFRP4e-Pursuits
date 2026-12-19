@@ -90,6 +90,29 @@ test.describe("complex pursuit: mounts", () => {
     })
 })
 
+test.describe("complex pursuit: falling from a mount", () => {
+    test("the GM can apply fall damage after SL -5", async ({ fw }) => {
+        const { rider, quarry } = await startMounted(fw)
+        await start(fw, [rider, quarry])
+        await fw.queueDiceOverride(100, 1, 99)
+        // 99 against 60 is only SL -3, so make the test harder.
+        await fw.executeInFoundry(() => game.actors.getName("Rider").update({ "system.characteristics.ag.modifier": -30 }).then(() => true))
+        try {
+            await clickRollSkill(fw, rider.tokenUuid)
+            await fw.submitDialog()
+            await waitForCondition(fw, "Rider", "prone")
+            await fw.waitForSelector('[data-action="applyFall"]')
+            const wounds = () => fw.executeInFoundry(() => game.actors.getName("Rider").system.status.wounds.value)
+            const before = await wounds()
+            await fw.clickInLastChatMessageContaining(".pursuit-notification", '[data-action="applyFall"]')
+            await fw.waitForNoSelector('[data-action="applyFall"]')
+            await fw.waitFor(b => game.actors.getName("Rider").system.status.wounds.value < b ? true : null, 10000, before)
+        } finally {
+            await fw.executeInFoundry(() => game.actors.getName("Rider").update({ "system.characteristics.ag.modifier": 0 }).then(() => true))
+        }
+    })
+})
+
 test.describe("simple pursuit: mounts", () => {
     test("a Prone mount has to stand up instead of its rider rolling", async ({ fw }) => {
         await mountActor(fw, "Rider", "Horse")

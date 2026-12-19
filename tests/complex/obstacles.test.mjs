@@ -97,10 +97,10 @@ describe("OBSTACLE_TABLE consequence functions", () => {
             expect(actor.addCondition).toHaveBeenCalledWith("entangled");
         });
 
-        it("returns participantFields.entangledThreshold equal to entry.entangleThreshold", async () => {
+        it("rolls 2d10 + 20 for the Strength of the hay", async () => {
             const entry = obstacleByName("Haystack");
             const result = await entry.consequences["Athletics"]("Actor.test", -1, entry, "Hero");
-            expect(result?.participantFields?.entangledThreshold).toBe(entry.entangleThreshold);
+            expect(result.participantFields).toEqual({ entangledThreshold: 30, quicksandRounds: null });
         });
     });
 
@@ -408,8 +408,78 @@ describe("applyComplexAction — obstacle consequence dispatch", () => {
         // entangledThreshold propagated into pursuer participant flags.
         const payload = captureUpdatePayload();
         const p1 = payload["flags.wfrp4e-pursuits.pursuers"].find(p => p.tokenUuid === "p1");
-        const haystackEntry = obstacleByName("Haystack");
-        expect(p1.entangledThreshold).toBe(haystackEntry.entangleThreshold);
+        expect(p1.entangledThreshold).toBe(30);
+    });
+
+    const failNavigation = () => {
+        actorStub.setupSkill = vi.fn().mockResolvedValue({ roll: vi.fn(), result: { SL: "-1" } });
+    };
+    const actAs = async (skill, obstacles) => {
+        const p1   = { ...mkP("p1", { initiative: 20, position: 0, joinOrder: 2, actorUuid: "Actor.p1" }), skill };
+        const data = baseData({
+            quarry:   [mkP("q1", { initiative: 5, position: 10, joinOrder: 1 })],
+            pursuers: [p1],
+            obstacles,
+        });
+        await applyComplexAction(message, data, "p1", { sl: 4, messageId: "roll-001" });
+        const payload = captureUpdatePayload();
+        return {
+            pursuer:   payload["flags.wfrp4e-pursuits.pursuers"][0],
+            obstacles: payload["flags.wfrp4e-pursuits.obstacles"],
+        };
+    };
+
+    it.each([["Athletics", "Climb"], ["Ride", "Ride"], ["Drive", "Drive"]])(
+        "a pursuer using %s tests %s at a Closed Gate", async (skill, tested) => {
+            failNavigation();
+            await actAs(skill, [liveObs("Closed Gate")]);
+            expect(actorStub.setupSkill).toHaveBeenCalledWith(tested, expect.objectContaining({ fields: { difficulty: "hard" } }));
+        });
+
+    it("riders use the skill the GM chose for a custom obstacle", async () => {
+        failNavigation();
+        await actAs("Ride", [liveObs("Closed Gate", { name: "River", navigateSkill: "Swim" })]);
+        expect(actorStub.setupSkill).toHaveBeenCalledWith("Swim", expect.anything());
+    });
+
+    it("a cart full of cabbages blocks the way and becomes a cart and a mound", async () => {
+        failNavigation();
+        actorStub.setupCharacteristic = vi.fn().mockResolvedValue({ roll: vi.fn(), result: { SL: "1" } });
+        const { pursuer, obstacles } = await actAs("Athletics", [liveObs("Unattended Cart Full of Cabbages")]);
+        expect(pursuer.position).toBe(1);
+        expect(obstacles.map(o => o.name)).toEqual(["Unattended Cart", "Scattered Mound of Cabbages"]);
+        for (const o of obstacles) expect(o).toMatchObject({ position: 1, navigatedBy: ["q1"], perceivedBy: ["p1"] });
+    });
+
+    it("a bucket of fish guts leaves a slick for whoever comes next", async () => {
+        failNavigation();
+        const p1 = mkP("p1", { initiative: 20, position: 0, joinOrder: 2, actorUuid: "Actor.p1" });
+        const p2 = mkP("p2", { initiative: 1,  position: 0, joinOrder: 3, actorUuid: "Actor.p2" });
+        await applyComplexAction(message, baseData({
+            quarry:    [mkP("q1", { initiative: 5, position: 10, joinOrder: 1 })],
+            pursuers:  [p1, p2],
+            obstacles: [liveObs("Bucket Full of Fish Guts")],
+        }), "p1", { sl: 4, messageId: "roll-001" });
+        const [slick, ...others] = captureUpdatePayload()["flags.wfrp4e-pursuits.obstacles"];
+        expect(others).toEqual([]);
+        expect(slick).toMatchObject({ name: "Slick of Fish Guts", navigatedBy: ["q1", "p1"], perceivedBy: ["p2"] });
+    });
+
+    it("a blocking obstacle shields the ones behind it, whatever order they were placed in", async () => {
+        failNavigation();
+        const { pursuer } = await actAs("Athletics", [
+            liveObs("Large Log",   { id: "far",  position: 1.5 }),
+            liveObs("Closed Gate", { id: "near", position: 1 }),
+        ]);
+        expect(pursuer.position).toBe(1);
+        expect(actorStub.setupSkill).toHaveBeenCalledOnce();
+    });
+
+    it("quicksand starts at Strength d10 + 20 and counts rounds", async () => {
+        failNavigation();
+        const { pursuer } = await actAs("Athletics", [liveObs("Quicksand")]);
+        expect(pursuer).toMatchObject({ entangledThreshold: 25, quicksandRounds: 0 });
+        expect(actorStub.addCondition).toHaveBeenCalledWith("entangled");
     });
 
     it("Closed Gate: navSl = -2 does not trigger fall damage", async () => {

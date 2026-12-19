@@ -49,6 +49,9 @@ Per-character position tracking, initiative-ordered turns, individual catches.
 A library of 15 pre-built obstacle types drawn from the SPEC table, plus a free-form custom entry.
 
 - GM places an obstacle from the **Create Obstacle** button in the active-turn footer; the dialog shows a name, its perceived description, navigation test, consequences, and a relative-distance offset from the current lead Quarry
+- The Quarry can **Drop Obstacle** once per turn, right behind them: a Perception Test to find one (harder in emptier environments) or a trapping they carry, then a Challenging (+0) Athletics Test to deploy it. Failing that test costs the turn
+- Riders and drivers test Ride or Drive instead of the Athletics or Climb in the table. Custom obstacles always use the skill the GM chose
+- Some obstacles change when someone fails: a cart full of cabbages becomes a cart and a mound of cabbages, and a bucket of fish guts becomes a slick
 - Obstacles appear as nodes in the position diagram at their fixed position
 - When a participant reaches an obstacle they have not yet perceived, a **Perception** button replaces their roll button; the perception test result is stored per-participant
 - When a participant moves across an obstacle position, a navigation test is triggered automatically; on failure, participants with `blocksProgress: true` obstacles are halted at the obstacle's position and consequences are posted to chat
@@ -61,15 +64,17 @@ A library of 15 pre-built obstacle types drawn from the SPEC table, plus a free-
 
 #### Consequence automation
 
+Where there is no automation, the consequences are posted to chat for the GM.
+
 | Obstacle | Athletics | Ride | Drive |
 |---|---|---|---|
 | Large Log | [x] | [x] | [x] |
 | Haystack | [x] | [ ] | [ ] |
 | Filthy Puddle | [ ] | [ ] | [ ] |
-| Crates of Merchandise | [x] | [ ] | [ ] |
+| Crates of Merchandise | [x] | [x] | [ ] |
 | Closed Gate | [x] | [ ] | [ ] |
 | Pothole | [x] | [ ] | [ ] |
-| Quicksand | [ ] | [ ] | [ ] |
+| Quicksand | [x] | [ ] | [ ] |
 | Passing Goat Herd | [x] | [ ] | [ ] |
 | Bucket Full of Fish Guts | [x] | [ ] | [ ] |
 | Slick of Fish Guts | [x] | [ ] | [ ] |
@@ -85,6 +90,10 @@ Implements the full SPEC threshold table (action counts 10 / 15 / 18 / 20 / 21 /
 
 - **Athletics participants**: when the threshold is reached, an Endurance test dialog opens automatically at the correct difficulty (Very Easy +60 down to Even More Impossible −60); a failed roll (SL < 0) applies the `fatigued` condition to the actor
 - **Ride / Drive participants**: a chat notification names the participant and the required modifier so the GM can prompt the mount or draft-animal's Endurance test; a second line reminds the GM of the Challenging (+0) Charm Animal test the rider may attempt to keep a struggling mount running
+
+### Falling from a mount (complex only)
+
+A rider who gets SL −5 or worse, or whose mount is knocked Prone by an obstacle, falls 2 yards (Up in Arms, "Falling from a Mount"). The GM applies the damage with a button in chat, so a player can reroll first.
 
 ### Both modes
 
@@ -104,7 +113,7 @@ This asks for the type of pursuit. Pass `"simple"` or `"complex"` to skip the qu
 
 ## Design notes
 
-**Stand Up / Untangle is a single click, not a test.** SPEC §"Impeded Movement" says a Prone or Entangled character "potentially" needs to make a test to free themselves. The module skips that participant's roll for the round and exposes a one-click condition-removal button. In complex mode the skip is treated as SL `−3` (the "halts" band in the Character Progress Table); in simple mode the participant is omitted from the SL comparison, which is equivalent to contributing SL `0`. Rolling any required test is left to the GM to enforce outside the pursuit card — the wfrp4e system's own condition handling already covers the mechanics.
+**Stand Up is a single click, not a test. So is Untangle in simple pursuits.** In complex pursuits, Untangle is a Strength Test opposed by the Strength of the entanglement. SPEC §"Impeded Movement" says a Prone or Entangled character "potentially" needs to make a test to free themselves. The module skips that participant's roll for the round and exposes a one-click condition-removal button. In complex mode the skip is treated as SL `−3` (the "halts" band in the Character Progress Table); in simple mode the participant is omitted from the SL comparison, which is equivalent to contributing SL `0`. Rolling any required test is left to the GM to enforce outside the pursuit card — the wfrp4e system's own condition handling already covers the mechanics.
 
 **Quarry are always tracked individually in complex mode.** SPEC permits collapsing a tight group into a single Distance until one member leads by more than 16 yards. The module skips that simplification — every Quarry has its own position. Collapsing a group on the card would mostly add visual noise to the per-participant view.
 

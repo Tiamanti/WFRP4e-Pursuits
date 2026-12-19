@@ -14,6 +14,11 @@ export function _isPerceptionPending(tokenUuid, obstacles) {
     );
 }
 
+/** A member of the quarry gets one attempt to drop an obstacle each turn. */
+export function canDropObstacle(quarryMember) {
+    return !!quarryMember && quarryMember.obstacleTurn !== (quarryMember.actionsTaken ?? 0);
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Render
 // ─────────────────────────────────────────────────────────────────────────────
@@ -61,6 +66,7 @@ export async function renderComplexRoundContent({
         return {
             ...q,
             isQuarry:             true,
+            canDropObstacle:      canDropObstacle(q),
             isPursuer:            false,
             moveBonus:            0,
             movePenalty:          _getMovePenalty(q.move, q.skill),

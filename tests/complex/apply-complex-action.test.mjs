@@ -230,6 +230,47 @@ describe("applyComplexAction — skips", () => {
     });
 });
 
+describe("applyComplexAction — falling from a mount", () => {
+    const deleted = vi.fn();
+    const actor   = { addCondition: vi.fn(), removeCondition: vi.fn() };
+    const act     = async (participant, opts) => {
+        const data = baseData({
+            quarry:   [{ ...mkP("q1", { initiative: 20, position: 5, joinOrder: 1, actorUuid: "Actor.q1" }), ...participant }],
+            pursuers: [mkP("p1", { initiative: 5, joinOrder: 2 })],
+        });
+        await applyComplexAction({ id: "msg-001" }, data, "q1", opts);
+        return captureUpdatePayload()["flags.wfrp4e-pursuits.quarry"][0];
+    };
+
+    beforeEach(() => {
+        deleted.mockReset();
+        fromUuid.mockImplementation(async () => actor);
+        game.messages.get.mockImplementation(id => ({ id, delete: () => deleted(id), flags: {} }));
+        ChatMessage.create.mockReset();
+        ChatMessage.create.mockResolvedValue({ id: "fall-1" });
+    });
+
+    it("offers fall damage when a rider gets SL -5", async () => {
+        const q1 = await act({ skill: "Ride" }, { sl: -5, messageId: "r1" });
+        expect(q1.fallMessageId).toBe("fall-1");
+        expect(ChatMessage.create.mock.calls[0][0].flags["wfrp4e-pursuits"]).toMatchObject({ type: "fall", actorUuid: "Actor.q1" });
+    });
+
+    it("does not offer it to someone on foot", async () => {
+        const q1 = await act({ skill: "Athletics" }, { sl: -5, messageId: "r1" });
+        expect(q1.fallMessageId).toBeNull();
+        expect(ChatMessage.create).not.toHaveBeenCalled();
+    });
+
+    it("withdraws the offer when a reroll avoids the fall", async () => {
+        const q1 = await act({
+            skill: "Ride", lastSl: -5, lastActionType: "roll", actionsTaken: 1, pronedThisAction: true, fallMessageId: "fall-1",
+        }, { sl: 1, messageId: "r2", isReroll: true });
+        expect(q1.fallMessageId).toBeNull();
+        expect(deleted).toHaveBeenCalledWith("fall-1");
+    });
+});
+
 describe("applyComplexAction — prone toggle on reroll", () => {
     let message;
     let actorStub;

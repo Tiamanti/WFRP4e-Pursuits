@@ -57,7 +57,7 @@ Hooks.on("renderChatMessageHTML", (message, html) => {
         html.querySelectorAll(".gm-only").forEach(el => el.remove());
     }
     const flags = message.flags["wfrp4e-pursuits"];
-    const pursuitType = flags.pursuitType ?? (flags.type === "catch" ? "complex" : null);
+    const pursuitType = flags.pursuitType ?? (["catch", "fall"].includes(flags.type) ? "complex" : null);
     if (pursuitType === "simple")       simpleOnRenderHTML(message, html);
     else if (pursuitType === "complex") complexOnRenderHTML(message, html);
 });

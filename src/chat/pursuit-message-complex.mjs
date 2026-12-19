@@ -1,14 +1,15 @@
 import { conditionHolders, findSkillName, isSuccess, setCondition, updateMessage, REROLL_SOCKET } from "./pursuit-shared.mjs";
-import { renderComplexRoundContent } from "./pursuit-complex-render.mjs";
+import { canDropObstacle, renderComplexRoundContent } from "./pursuit-complex-render.mjs";
 import { onExcludePair, onIgnoreQuarry, onEndPursuit } from "./pursuit-complex-catch.mjs";
 import { applyComplexAction, _isActiveComplexTurn } from "./pursuit-round-complex.mjs";
 import {
     _onJoinQuarry, _onJoinPursuers, _onRemoveParticipant,
     _onRollInitiative, _onStart,
 } from "./pursuit-complex-setup.mjs";
-import { _escapesEntanglement, _moveDifficulty } from "./pursuit-complex-math.mjs";
+import { _escapesEntanglement, _moveDifficulty, _searchDifficulty } from "./pursuit-complex-math.mjs";
 import { checkExhaustion } from "./exhaustion.mjs";
-import { handlePerceptionReroll } from "./obstacles.mjs";
+import { onApplyFall } from "./falls.mjs";
+import { createObstacleRecord, handlePerceptionReroll, sinkDeeper } from "./obstacles.mjs";
 import { applySimpleReroll } from "./pursuit-message-simple.mjs";
 import { openObstacleDialog } from "../apps/obstacle-dialog.mjs";
 
@@ -49,6 +50,8 @@ const _actions = {
     removeCondition:   _onRemoveCondition,
     rollStrengthEscape: _onRollStrengthEscape,
     createObstacle:    _onCreateObstacle,
+    dropObstacle:      _onDropObstacle,
+    applyFall:         onApplyFall,
     rollPerception:    _onRollPerception,
     excludePair:       onExcludePair,
     ignoreQuarry:      onIgnoreQuarry,
@@ -160,65 +163,106 @@ async function _onRollStrengthEscape(message, ev, target) {
         content: `<div class="pursuit-card pursuit-notification"><p>${resultMsg}</p></div>`,
     });
 
-    await _skipTurn(message, actor, tokenUuid, freed ? { entangledThreshold: null } : {});
+    const fields = freed ? { entangledThreshold: null, quicksandRounds: null } : await sinkDeeper(holder, participant);
+    await _skipTurn(message, actor, tokenUuid, fields);
+}
+
+/** Change fields of an active pursuit and re-render its card. */
+async function _updatePursuit(message, changes) {
+    const data    = { ...game.messages.get(message.id)?.flags?.["wfrp4e-pursuits"], ...changes };
+    const content = await renderComplexRoundContent({
+        pursuitType:    data.pursuitType,
+        distance:       data.distance,
+        escapeDistance: data.escapeDistance,
+        quarry:         data.quarry   ?? [],
+        pursuers:       data.pursuers ?? [],
+        roundLog:       data.roundLog ?? [],
+        ignoredPairs:   data.ignoredPairs  ?? [],
+        caughtPending:  data.caughtPending ?? [],
+        obstacles:      data.obstacles     ?? [],
+    });
+    const flags = Object.fromEntries(Object.entries(changes).map(([key, value]) => [`flags.wfrp4e-pursuits.${key}`, value]));
+    await updateMessage(message.id, { content, ...flags });
 }
 
 async function _onCreateObstacle(message, ev, target) {
     if (!game.user.isGM) return;
-    const liveData = game.messages.get(message.id)?.flags?.["wfrp4e-pursuits"] ?? {};
-    const quarry   = liveData.quarry   ?? [];
-    const pursuers = liveData.pursuers ?? [];
-    const allParticipants    = [...quarry, ...pursuers];
-    const maxQuarryPosition  = quarry.length > 0 ? Math.max(...quarry.map(q => q.position ?? 0)) : 0;
+    const { quarry = [] }   = game.messages.get(message.id)?.flags?.["wfrp4e-pursuits"] ?? {};
+    const maxQuarryPosition = quarry.length > 0 ? Math.max(...quarry.map(q => q.position ?? 0)) : 0;
 
-    const result = await openObstacleDialog(maxQuarryPosition);
+    const result = await openObstacleDialog();
     if (!result) return;
 
-    const { obstacleEntry, relativeDistance } = result;
-    const absolutePosition = maxQuarryPosition + relativeDistance;
+    const { quarry: freshQuarry = [], pursuers = [], obstacles = [] } = game.messages.get(message.id)?.flags?.["wfrp4e-pursuits"] ?? {};
+    const obstacle = createObstacleRecord(result.obstacleEntry, maxQuarryPosition + result.relativeDistance, [...freshQuarry, ...pursuers]);
+    await _updatePursuit(message, { obstacles: [...obstacles, obstacle] });
+}
 
-    const navigatedBy = allParticipants
-        .filter(p => (p.position ?? 0) >= absolutePosition)
-        .map(p => p.tokenUuid);
-
-    const perceivedBy = obstacleEntry.isAutoPerceived
-        ? allParticipants.filter(p => !navigatedBy.includes(p.tokenUuid)).map(p => p.tokenUuid)
-        : [];
-
-    const obstacle = {
-        id:                            foundry.utils.randomID(),
-        name:                          obstacleEntry.name,
-        position:                      absolutePosition,
-        perceivedText:                 obstacleEntry.perceivedText,
-        isAutoPerceived:               obstacleEntry.isAutoPerceived,
-        perceptionDifficulty:          obstacleEntry.perceptionDifficulty,
-        testToNavigate:                obstacleEntry.testToNavigate,
-        testToNavigateUnperceived:     obstacleEntry.testToNavigateUnperceived,
-        navigateSkill:                 obstacleEntry.navigateSkill,
-        navigateDifficulty:            obstacleEntry.navigateDifficulty,
-        navigateSkillUnperceived:      obstacleEntry.navigateSkillUnperceived ?? null,
-        navigateDifficultyUnperceived: obstacleEntry.navigateDifficultyUnperceived,
-        consequencesText:              obstacleEntry.consequencesText,
-        blocksProgress:                obstacleEntry.blocksProgress,
-        perceivedBy,
-        navigatedBy,
-        perceptionTests:               [],
+/** The quarry finds or brings something to drop behind them, then deploys it with an Athletics Test. */
+async function _onDropObstacle(message, ev, target) {
+    const { actorUuid, tokenUuid } = target.dataset;
+    const actor = actorUuid ? await fromUuid(actorUuid) : null;
+    const read  = () => {
+        const data = game.messages.get(message.id)?.flags?.["wfrp4e-pursuits"] ?? {};
+        return { data, participant: (data.quarry ?? []).find(q => q.tokenUuid === tokenUuid) };
     };
-
-    const freshData = game.messages.get(message.id)?.flags?.["wfrp4e-pursuits"] ?? {};
-    const obstacles = [...(freshData.obstacles ?? []), obstacle];
-    const content   = await renderComplexRoundContent({
-        pursuitType:    freshData.pursuitType,
-        distance:       freshData.distance,
-        escapeDistance: freshData.escapeDistance,
-        quarry:         freshData.quarry   ?? [],
-        pursuers:       freshData.pursuers ?? [],
-        roundLog:       freshData.roundLog ?? [],
-        ignoredPairs:   freshData.ignoredPairs  ?? [],
-        caughtPending:  freshData.caughtPending ?? [],
-        obstacles,
+    const mayAct = () => {
+        const { data, participant } = read();
+        return canDropObstacle(participant) && _isActiveComplexTurn(data, tokenUuid);
+    };
+    if (!actor || (!game.user.isGM && !actor.isOwner) || !mayAct()) {
+        ui.notifications.warn(game.i18n.localize("PURSUITS.NotYourTurn"));
+        return;
+    }
+    const notify = key => ChatMessage.create({
+        content: `<div class="pursuit-card pursuit-notification"><p>${game.i18n.format(key, { name: `<strong>${read().participant.name}</strong>` })}</p></div>`,
     });
-    await updateMessage(message.id, { content, "flags.wfrp4e-pursuits.obstacles": obstacles });
+    // One attempt per turn, spent as soon as anything has been rolled.
+    const spendAttempt = (changes = {}) => _updatePursuit(message, {
+        quarry: read().data.quarry.map(q => q.tokenUuid === tokenUuid ? { ...q, obstacleTurn: q.actionsTaken ?? 0 } : q),
+        ...changes,
+    });
+
+    const source = await foundry.applications.api.DialogV2.wait({
+        classes: ["obstacle-source-dialog"],
+        window:  { title: "PURSUITS.DropObstacle" },
+        content: `<p>${game.i18n.localize("PURSUITS.DropObstacleHint")}</p>`,
+        buttons: [
+            { action: "search",   label: "PURSUITS.SearchSurroundings", default: true },
+            { action: "trapping", label: "PURSUITS.UseTrapping" },
+        ],
+        rejectClose: false,
+    });
+    if (!source) return;
+
+    if (source === "search") {
+        const difficulty = _searchDifficulty(read().data.escapeDistance);
+        const search = await actor.setupSkill("Perception", { appendTitle: " - Find an obstacle", skipTargets: true, fields: { difficulty } });
+        if (!search || !mayAct()) return;
+        await search.roll();
+        if (!isSuccess(Number(search.result?.SL ?? 0))) {
+            await spendAttempt();
+            await notify("PURSUITS.ObstacleNotFound");
+            return;
+        }
+    }
+
+    const result = await openObstacleDialog({ isDropped: true });
+    const deploy = result && await actor.setupSkill("Athletics", { appendTitle: " - Deploy an obstacle", skipTargets: true, fields: { difficulty: "challenging" } });
+    if (!mayAct()) return;
+    if (!deploy) {
+        if (source === "search") await spendAttempt();
+        return;
+    }
+    await deploy.roll();
+    if (!isSuccess(Number(deploy.result?.SL ?? 0))) {
+        await notify("PURSUITS.ObstacleDeployFailed");
+        await _skipTurn(message, actor, tokenUuid);
+        return;
+    }
+    const { data, participant } = read();
+    const obstacle = createObstacleRecord(result.obstacleEntry, participant.position ?? 0, [...data.quarry, ...(data.pursuers ?? [])]);
+    await spendAttempt({ obstacles: [...(data.obstacles ?? []), obstacle] });
 }
 
 async function _onRollPerception(message, ev, target) {

@@ -27,7 +27,9 @@ Chromium (Playwright).
 | `tests/e2e/ui/start-pursuit.headless.test.mjs` | 5 | Starting without typing: token controls button (GM only), `api.startPursuit` in script macros, `/pursuit` in chat macros |
 | `tests/e2e/complex/complex-reroll.test.mjs` | 5 | `_applyPositionDelta`, mid- and end-of-round reroll-triggered catches, last-actor reroll auto-advances |
 | `tests/e2e/simple/simple-skip.test.mjs` | 2 | Skip counts as SL 0, rolling after a skip |
-| `tests/e2e/complex/complex-mount.test.mjs` | 4 | joining mounted, Prone mounts in both pursuit types, a player riding a mount they do not own |
+| `tests/e2e/complex/complex-mount.test.mjs` | 5 | joining mounted, fall damage, Prone mounts in both pursuit types, a player riding a mount they do not own |
+| `tests/e2e/complex/complex-drop-obstacle.test.mjs` | 3 | a player dropping an obstacle, finding nothing, failing to deploy |
+| `tests/e2e/complex/complex-difficulty.test.mjs` | 2 | targets of real rolls: slow characters, Ride specialisations |
 | `tests/e2e/complex/complex-skip.test.mjs` | 1 | Skip ends the turn without movement |
 | `tests/e2e/complex/complex-obstacles.test.mjs` | 12 + 15 | obstacle create/prune/diagram, nav pass/fail, perception gate, blocksProgress position cap, consequence automation, custom obstacles; plus parametrized smoke across all 15 OBSTACLE_TABLE entries with Athletics / Ride / Drive pursuers |
 

@@ -63,6 +63,11 @@
             <i class="fa-solid fa-dice-d20" inert></i> {{localize "PURSUITS.Perception"}}
         </button>
         {{else}}
+        {{#if canDropObstacle}}
+        <button type="button" class="pursuit-roll-btn" data-action="dropObstacle" data-actor-uuid="{{actorUuid}}" data-token-uuid="{{tokenUuid}}" data-tooltip="{{localize "PURSUITS.DropObstacleHint"}}">
+            {{localize "PURSUITS.DropObstacle"}}
+        </button>
+        {{/if}}
         <div class="pursuit-roll-group">
             <button type="button" class="pursuit-roll-btn" data-action="rollSkill" data-actor-uuid="{{actorUuid}}" data-token-uuid="{{tokenUuid}}" data-tooltip aria-label="{{localize "PURSUITS.Roll"}}">
                 <i class="fa-solid fa-dice-d20" inert></i>

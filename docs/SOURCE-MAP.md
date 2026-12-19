@@ -21,7 +21,7 @@ No exports. Registers three hooks:
 `PursuitTypeDialog` — ApplicationV2 dialog, prompts user to pick simple vs complex. Used when `/pursuit` is run with no argument.
 
 ### `src/apps/obstacle-dialog.mjs`
-`openObstacleDialog(maxQuarryPosition)` → `{ obstacleEntry, relativeDistance } | null`
+`openObstacleDialog({ isDropped })` → `{ obstacleEntry, relativeDistance } | null`
 
 ### `src/static/obstacles.mjs`
 `OBSTACLE_TABLE` — 15-entry array. Each entry: `{ name, perceivedText, isAutoPerceived, perceptionDifficulty, testToNavigate, testToNavigateUnperceived, navigateSkill, consequencesText, blocksProgress }`.
@@ -122,8 +122,8 @@ Re-exports for test compatibility (the actual implementations are in the split f
 - `onRenderHTML(message, html)` — attaches click handler + skill-select change handler
 - `dispatchReroll(payload)` — routes to `handlePerceptionReroll`, `applyComplexAction` (reroll), or `applySimpleReroll`
 - `onTestRolled(test)` — `wfrp4e:rollTest` hook; captures rerolls via one-shot `createChatMessage` hook
-- Internal: `_onRollSkill`, `_onRemoveCondition`, `_onCreateObstacle`, `_onRollPerception`
-- Actions map: `joinQuarry, joinPursuers, removeParticipant, rollInitiative, start, rollSkill, removeCondition, createObstacle, rollPerception, excludePair, ignoreQuarry, endPursuit`
+- Internal: `_onRollSkill`, `_onRemoveCondition`, `_onSkipRoll`, `_onCreateObstacle`, `_onDropObstacle`, `_onRollPerception`
+- Actions map: `joinQuarry, joinPursuers, removeParticipant, rollInitiative, start, rollSkill, removeCondition, skipRoll, createObstacle, dropObstacle, applyFall, rollPerception, excludePair, ignoreQuarry, endPursuit`
 
 ---
 
@@ -132,7 +132,12 @@ Re-exports for test compatibility (the actual implementations are in the split f
 ### `src/chat/exhaustion.mjs`
 `checkExhaustion(actor, participant, actionsTaken)` — checks `actionsTaken` against the threshold table (rounds 10/15/18/20–26). Athletics: opens Endurance dialog, applies `fatigued` on failure. Ride/Drive: posts notification + Charm Animal reminder. Called from `_onRollSkill` in `pursuit-message-complex.mjs`.
 
+### `src/chat/falls.mjs`
+`rollDice(formula)`, `applyFallDamage(uuid, yards, name)`, `postMountFall(actorUuid, name)` and its button handler `onApplyFall(message)`.
+
 ### `src/chat/obstacles.mjs`
+`createObstacleRecord(entry, position, participants, navigatedBy?)` — obstacle as stored in the flags.
+`sinkDeeper(actor, participant)` — participant fields to change after failing to escape quicksand.
 `handlePerceptionReroll(message, liveData, tokenUuid, obstacleId, newMessageId, passed)` — updates the obstacle's `perceptionTests` and `perceivedBy` after a reroll, re-renders. Called from `dispatchReroll`.
 
 ---

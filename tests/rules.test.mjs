@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { _enduranceDifficultyFields, checkExhaustion } from "../src/chat/exhaustion.mjs"
-import { handlePerceptionReroll } from "../src/chat/obstacles.mjs"
-import { _escapesEntanglement, _getMovePenalty, _moveDifficulty } from "../src/chat/pursuit-complex-math.mjs"
+import { handlePerceptionReroll, sinkDeeper } from "../src/chat/obstacles.mjs"
+import { _escapesEntanglement, _getMovePenalty, _moveDifficulty, _searchDifficulty } from "../src/chat/pursuit-complex-math.mjs"
+import { canDropObstacle } from "../src/chat/pursuit-complex-render.mjs"
 import { _simpleResolutionDelta } from "../src/chat/pursuit-round-simple.mjs"
 import { findSkillName, isSuccess } from "../src/chat/pursuit-shared.mjs"
 import { OBSTACLE_TABLE } from "../src/static/obstacles.mjs"
@@ -31,6 +32,45 @@ describe("difficulties", () => {
         expect(_moveDifficulty(2, skill)).toBe("average")
         expect(_getMovePenalty(2, skill)).toBeNull()
         expect(_getMovePenalty(2, "Athletics")).toBe("(-20)")
+    })
+})
+
+describe("quarry dropping obstacles", () => {
+    it.each([[3, "easy"], [5, "average"], [7, "challenging"], [10, "hard"], [13, "vhard"]])(
+        "searching with escape distance %i is %s", (distance, key) => {
+            expect(_searchDifficulty(distance)).toBe(key)
+            expect(DIFFICULTIES).toHaveProperty(key)
+        })
+
+    it("is possible once per turn", () => {
+        expect(canDropObstacle({ actionsTaken: 2 })).toBe(true)
+        expect(canDropObstacle({ actionsTaken: 2, obstacleTurn: 2 })).toBe(false)
+        expect(canDropObstacle({ actionsTaken: 3, obstacleTurn: 2 })).toBe(true)
+        expect(canDropObstacle(undefined)).toBe(false)
+    })
+})
+
+describe("sinkDeeper", () => {
+    const cool = SL => ({ setupSkill: vi.fn().mockResolvedValue({ roll: vi.fn(), result: { SL } }) })
+    beforeEach(() => ChatMessage.create.mockClear())
+
+    it("does nothing outside quicksand", async () => {
+        expect(await sinkDeeper(cool("1"), { entangledThreshold: 30, quicksandRounds: null })).toEqual({})
+    })
+    it("adds d10 Strength for each of the first five rounds", async () => {
+        expect(await sinkDeeper(cool("1"), { entangledThreshold: 25, quicksandRounds: 0 })).toEqual({ entangledThreshold: 30, quicksandRounds: 1 })
+        expect(await sinkDeeper(cool("1"), { entangledThreshold: 45, quicksandRounds: 4 })).toEqual({ entangledThreshold: 50, quicksandRounds: 5 })
+    })
+    it.each([["-0", 1], ["+1", 0]])("asks for a Cool Test after the sixth: SL %s gives %i drowning warnings", async (SL, warnings) => {
+        const actor = cool(SL)
+        expect(await sinkDeeper(actor, { name: "Hero", entangledThreshold: 50, quicksandRounds: 5 })).toEqual({ quicksandRounds: 6 })
+        expect(actor.setupSkill).toHaveBeenCalledWith("Cool", expect.objectContaining({ fields: { difficulty: "challenging" } }))
+        expect(ChatMessage.create).toHaveBeenCalledTimes(warnings)
+    })
+    it("stops after that", async () => {
+        const actor = cool("1")
+        expect(await sinkDeeper(actor, { entangledThreshold: 50, quicksandRounds: 6 })).toEqual({})
+        expect(actor.setupSkill).not.toHaveBeenCalled()
     })
 })
 
