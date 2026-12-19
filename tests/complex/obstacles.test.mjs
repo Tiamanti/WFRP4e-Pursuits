@@ -91,15 +91,15 @@ describe("OBSTACLE_TABLE consequence functions", () => {
     });
 
     describe("Haystack", () => {
-        it("adds entangled condition on failed Climb", async () => {
+        it("adds entangled condition on failed navigation", async () => {
             const entry = obstacleByName("Haystack");
-            await entry.consequences["Climb"]("Actor.test", -1, entry, "Hero");
+            await entry.consequences["Athletics"]("Actor.test", -1, entry, "Hero");
             expect(actor.addCondition).toHaveBeenCalledWith("entangled");
         });
 
         it("returns participantFields.entangledThreshold equal to entry.entangleThreshold", async () => {
             const entry = obstacleByName("Haystack");
-            const result = await entry.consequences["Climb"]("Actor.test", -1, entry, "Hero");
+            const result = await entry.consequences["Athletics"]("Actor.test", -1, entry, "Hero");
             expect(result?.participantFields?.entangledThreshold).toBe(entry.entangleThreshold);
         });
     });
@@ -124,20 +124,20 @@ describe("OBSTACLE_TABLE consequence functions", () => {
     describe("Closed Gate", () => {
         it("does not apply fall damage when navSl = -2 (not an impressive failure)", async () => {
             const entry = obstacleByName("Closed Gate");
-            await entry.consequences["Climb"]("Actor.test", -2, entry, "Hero");
+            await entry.consequences["Athletics"]("Actor.test", -2, entry, "Hero");
             expect(actor.applyBasicDamage).not.toHaveBeenCalled();
             expect(ChatMessage.create).not.toHaveBeenCalled();
         });
 
         it("does not apply fall damage when navSl = 0", async () => {
             const entry = obstacleByName("Closed Gate");
-            await entry.consequences["Climb"]("Actor.test", 0, entry, "Hero");
+            await entry.consequences["Athletics"]("Actor.test", 0, entry, "Hero");
             expect(actor.applyBasicDamage).not.toHaveBeenCalled();
         });
 
         it("applies a 2-yard fall when navSl = -3 (impressive failure boundary)", async () => {
             const entry = obstacleByName("Closed Gate");
-            await entry.consequences["Climb"]("Actor.test", -3, entry, "Hero");
+            await entry.consequences["Athletics"]("Actor.test", -3, entry, "Hero");
             expect(actor.applyBasicDamage).toHaveBeenCalledOnce();
             const { content } = ChatMessage.create.mock.calls[0][0];
             expect(content).toContain("falls 2 yard");
@@ -146,7 +146,7 @@ describe("OBSTACLE_TABLE consequence functions", () => {
 
         it("applies a 2-yard fall when navSl = -5", async () => {
             const entry = obstacleByName("Closed Gate");
-            await entry.consequences["Climb"]("Actor.test", -5, entry, "Hero");
+            await entry.consequences["Athletics"]("Actor.test", -5, entry, "Hero");
             expect(actor.applyBasicDamage).toHaveBeenCalledOnce();
         });
     });
@@ -253,7 +253,7 @@ describe("OBSTACLE_TABLE consequence functions", () => {
                 result: { SL: "-1" },
             });
             const entry = obstacleByName("Unattended Cart Full of Cabbages");
-            await entry.consequences["Climb"]("Actor.test", -1, entry, "Hero");
+            await entry.consequences["Athletics"]("Actor.test", -1, entry, "Hero");
             expect(actor.addCondition).toHaveBeenCalledWith("surprised");
             expect(ChatMessage.create).toHaveBeenCalledOnce();
         });
@@ -264,7 +264,7 @@ describe("OBSTACLE_TABLE consequence functions", () => {
                 result: { SL: "0" },
             });
             const entry = obstacleByName("Unattended Cart Full of Cabbages");
-            await entry.consequences["Climb"]("Actor.test", -1, entry, "Hero");
+            await entry.consequences["Athletics"]("Actor.test", -1, entry, "Hero");
             expect(actor.addCondition).not.toHaveBeenCalled();
             expect(ChatMessage.create).not.toHaveBeenCalled();
         });
@@ -275,7 +275,7 @@ describe("OBSTACLE_TABLE consequence functions", () => {
                 result: { SL: "1" },
             });
             const entry = obstacleByName("Unattended Cart Full of Cabbages");
-            await entry.consequences["Climb"]("Actor.test", -1, entry, "Hero");
+            await entry.consequences["Athletics"]("Actor.test", -1, entry, "Hero");
             expect(actor.setupCharacteristic).toHaveBeenCalledWith(
                 "i",
                 expect.objectContaining({ fields: { difficulty: "average" } })
@@ -365,7 +365,7 @@ describe("applyComplexAction — obstacle consequence dispatch", () => {
         };
     }
 
-    it("Haystack: failed Climb consequence fires and entangledThreshold is merged into participant", async () => {
+    it("Haystack: failed navigation consequence fires and entangledThreshold is merged into participant", async () => {
         actorStub.setupSkill = vi.fn().mockResolvedValue({
             roll:   vi.fn().mockResolvedValue(undefined),
             result: { SL: "-1" },

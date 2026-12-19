@@ -233,13 +233,18 @@ export async function removeActorCondition(fw, actorName, condition) {
 }
 
 /**
- * Remove every effect from every world actor, so conditions left by one test cannot affect the next.
+ * Remove every effect and injury from every world actor and heal them, so nothing left by one test can affect the next.
  * @param {import("../../src/framework.mjs").FoundryTestFramework} fw
  */
 export async function resetActorEffects(fw) {
     await fw.executeInFoundry(async () => {
         for (const actor of game.actors) {
             if (actor.effects.size) await actor.deleteEmbeddedDocuments("ActiveEffect", [], { deleteAll: true })
+            if (actor.system.status.mount?.mounted) await actor.update({ "system.status.mount": { id: "", mounted: false } })
+            const injuries = actor.items.filter(i => ["critical", "injury"].includes(i.type)).map(i => i.id)
+            if (injuries.length) await actor.deleteEmbeddedDocuments("Item", injuries)
+            const wounds = actor.system.status.wounds
+            if (wounds.value !== wounds.max) await actor.update({ "system.status.wounds.value": wounds.max })
         }
     })
 }
@@ -428,6 +433,29 @@ export function clickRollSkill(fw, tokenUuid) {
         ".pursuit-card.pursuit-round",
         `[data-action="rollSkill"][data-token-uuid="${tokenUuid}"]`,
     )
+}
+
+/** Put one world actor on the back of another. Undone by resetActorEffects. */
+export async function mountActor(fw, riderName, mountName) {
+    await fw.executeInFoundry(async (rider, mount) => {
+        await game.actors.getName(rider).update({
+            "system.status.mount": { id: game.actors.getName(mount).id, mounted: true, isToken: false },
+        })
+    }, riderName, mountName)
+}
+
+/** Wait until a world actor has, or no longer has, a condition. */
+export async function waitForCondition(fw, actorName, condition, present = true) {
+    await fw.waitFor((name, cond, expected) =>
+        !!game.actors.getName(name).hasCondition(cond) === expected ? true : null,
+    WAIT_TIMEOUT, actorName, condition, present)
+}
+
+/** Click the Skip button for a participant in the active round card. */
+export async function clickSkip(fw, tokenUuid) {
+    const button = `[data-action="skipRoll"][data-token-uuid="${tokenUuid}"]`
+    await fw.waitForSelector(`.pursuit-card.pursuit-round ${button}`)
+    await fw.clickInLastChatMessageContaining(".pursuit-card.pursuit-round", button)
 }
 
 /** Click the rollPerception button for a participant in the active round card. */

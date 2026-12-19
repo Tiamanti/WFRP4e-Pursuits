@@ -388,10 +388,9 @@ test.describe("complex pursuit: obstacles", () => {
 //   Pursuers at pos=0 < 1 → must cross; need SL=4 (sprint → newPos=2 > 1)
 //
 // Per-participant nav logic:
-//   navigateSkill=Athletics → nav dialog opens for all pursuers; die=99 → fail
-//   navigateSkill=Climb     → actor lacks Climb → auto-fail; no dialog
+//   Athletics and Climb are basic skills → nav dialog opens for all pursuers; die=99 → fail
 //   Exception: obs 13 (Unattended Cart Full of Cabbages) + pursuitSkill=Athletics
-//              → Climb auto-fails → consequence calls setupCharacteristic("i") → Initiative dialog
+//              → failed Climb → consequence calls setupCharacteristic("i") → Initiative dialog
 //              (Guard 1 only; Rider/Driver have pursuit skill Ride/Drive so consequences["Ride/Drive"] is
 //              undefined → generic chat message, no dialog)
 //
@@ -408,14 +407,17 @@ test.describe("complex pursuit: all obstacles — each pursuer fails navigation 
     async function rollThroughObstacle(fw, token, obsEntry, pursuitSkill, isQuarry) {
         // Non-auto-perceived: pursuer sees a Perception button before their roll button.
         if (!isQuarry && !obsEntry.isAutoPerceived) {
+            await fw.waitForSelector(
+                `.pursuit-card.pursuit-round [data-action="rollPerception"][data-token-uuid="${token.tokenUuid}"]`,
+            )
             await fw.queueDiceOverride(100, 1, 99)
             await clickRollPerception(fw, token.tokenUuid)
             await fw.submitDialog()
         }
 
-        // Athletics is basic — all pursuers open a nav dialog on Athletics obstacles.
-        const needsNav  = !isQuarry && obsEntry.navigateSkill === "Athletics"
-        // obs 13 + Athletics participant: Climb auto-fails → consequence fires setupCharacteristic("i")
+        // Athletics and Climb are basic skills, so every pursuer gets a nav dialog.
+        const needsNav  = !isQuarry
+        // obs 13 + Athletics participant: failed Climb → consequence fires setupCharacteristic("i")
         const needsInit = !isQuarry
             && obsEntry.name === "Unattended Cart Full of Cabbages"
             && pursuitSkill === "Athletics"
@@ -425,10 +427,16 @@ test.describe("complex pursuit: all obstacles — each pursuer fails navigation 
         if (needsNav)  await fw.queueDiceOverride(100, 1, 99)
         if (needsInit) await fw.queueDiceOverride(100, 1, 99)
 
+        // The card re-renders after the previous turn or a Perception test.
+        await fw.waitForSelector(
+            `.pursuit-card.pursuit-round [data-action="rollSkill"][data-token-uuid="${token.tokenUuid}"]`,
+        )
         await clickRollSkill(fw, token.tokenUuid)
         await fw.submitDialog()
         if (needsNav)  await fw.submitDialog()
         if (needsInit) await fw.submitDialog()
+        // Twisted Ankle asks which leg is hurt.
+        if (obsEntry.name === "Pothole" && needsNav && pursuitSkill === "Athletics") await fw.submitDialog()
     }
 
     test.afterEach(async ({ fw }) => {

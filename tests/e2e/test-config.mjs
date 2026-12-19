@@ -5,7 +5,7 @@ const runner = (name, options) => character(name, { characteristics: { ag: 40 },
 
 /** The world all e2e tests run in. Installed and built automatically; see SETUP.md. */
 export default defineWorld(import.meta.url, {
-    foundry: "14.363",
+    foundry: "14.371",
     world: "pursuit-test",
     system: "wfrp4e@10.2.1",
     modules: [
@@ -27,7 +27,8 @@ export default defineWorld(import.meta.url, {
         runner("Scout", { owner: "Player2", fortune: 20 }),
         runner("Thief", { move: 3 }),
         runner("Knight", { move: 5 }),
-        runner("Rider"),
-        runner("Driver"),
+        runner("Rider", { owner: "Player", skills: { Ride: 40, Perception: 40 } }),
+        runner("Horse", { move: 7 }),
+        runner("Driver", { skills: { Drive: 40, Perception: 40 } }),
     ],
 })

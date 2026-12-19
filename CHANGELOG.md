@@ -8,11 +8,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- When a participant switches to the Ride skill, their mount's Move rating is automatically read from the actor and pre-filled into the Move Rating field (editable if a manual override is needed).
+- **Skip** button next to the roll button. In a simple pursuit it counts as SL 0; in a complex pursuit the participant does not move.
+- Mounted characters join a pursuit with the Ride skill and their mount's Move already filled in. Both can be changed before the start.
+- Large Log: a failed Ride knocks the mount Prone, and a failed Drive stops the vehicle at the log for that round.
+
+### Changed
+- Roll buttons show a d20 icon instead of text.
+- Foundry 14 is now the minimum version. Verified with 14.371.
 
 ### Fixed
-- Incorrect Impressive Blow (IB) computation in obstacle handling.
-- Obstacle consequence keys resolving to wrong entries (Quicksand, Unattended Cart entries were mapped to `"Climb"` instead of `"Athletics"`).
+- A Prone or Entangled mount now stops its rider until they use Stand Up / Untangle.
+- Stand Up and Untangle no longer avoid the exhaustion test due that turn.
+- Automatic obstacle consequences now depend on the participant's pursuit skill, so riders and drivers no longer suffer those meant for characters on foot.
+
+## [1.1.0] - 2026-12-19
+
+### Added
+- Start a pursuit from a button in the token controls or from a macro.
 
 ## [1.0.1] - 2026-05-24
 
@@ -31,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initiative rolling support for custom initiative rules (non-default `initiativeRule` system setting).
 - Reroll tracking: Fate Point rerolls during an active complex pursuit update the stored SL and recompute positions.
 
-[Unreleased]: https://github.com/Tiamanti/WFRP4e-Pursuits/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/Tiamanti/WFRP4e-Pursuits/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/Tiamanti/WFRP4e-Pursuits/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/Tiamanti/WFRP4e-Pursuits/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/Tiamanti/WFRP4e-Pursuits/releases/tag/v1.0.0

@@ -164,6 +164,14 @@
     }
 }
 
+.pursuit-roll-group {
+    display: flex;
+    gap: 4px;
+    button {
+        flex: 1;
+    }
+}
+
 .pursuit-start-btn {
     width: 100%;
     cursor: pointer;

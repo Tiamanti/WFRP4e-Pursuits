@@ -20,7 +20,7 @@ E2E: needs only `.env` (see `.env.example`). The world, with versions, settings 
 - Always re-read live flags via `game.messages.get(id)?.flags` before rendering — handler args go stale.
 - Every mutation: re-render → `updateMessage(id, { content, "flags.wfrp4e-pursuits.X": … })`
 - Non-GM updates relay via `pursuit-shared.mjs#updateMessage` (SocketHandlers → GM applies).
-- Complex requires `wfrp4e-up-in-arms` module. Foundry min v13; uses ApplicationV2 API.
+- Complex requires `wfrp4e-up-in-arms` module. Foundry min v14; uses ApplicationV2 API.
 
 ## Entry point dispatch
 

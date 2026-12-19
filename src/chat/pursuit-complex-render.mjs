@@ -1,3 +1,4 @@
+import { conditionHolders } from "./pursuit-shared.mjs";
 import { _compareTurnOrder, _getMovePenalty, _pursuerStatusText } from "./pursuit-complex-math.mjs";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -41,8 +42,8 @@ export async function renderComplexRoundContent({
     let activeIsEntangled = false;
     if (activeParticipant?.actorUuid) {
         const actor = await fromUuid(activeParticipant.actorUuid);
-        activeIsProne     = !!(actor?.hasCondition?.("prone"));
-        activeIsEntangled = !!(actor?.hasCondition?.("entangled"));
+        activeIsProne     = conditionHolders(actor, activeParticipant, "prone").length > 0;
+        activeIsEntangled = conditionHolders(actor, activeParticipant, "entangled").length > 0;
     }
 
     const activeIsPerceptionPending  = _isPerceptionPending(activeTokenUuid, obstacles);

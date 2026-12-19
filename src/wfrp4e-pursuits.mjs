@@ -1,5 +1,6 @@
 import { onRenderHTML as simpleOnRenderHTML } from "./chat/pursuit-message-simple.mjs";
 import { onRenderHTML as complexOnRenderHTML, onTestRolled, dispatchReroll, REROLL_SOCKET } from "./chat/pursuit-message-complex.mjs";
+import { CONDITION_QUERY, onConditionQuery } from "./chat/pursuit-shared.mjs";
 import { handlePursuitCommand } from "./commands/pursuit-command.mjs";
 
 Hooks.once("setup", () => {
@@ -36,6 +37,8 @@ Hooks.on("getSceneControlButtons", (controls) => {
         onChange: () => handlePursuitCommand(),
     };
 });
+
+CONFIG.queries[CONDITION_QUERY] = onConditionQuery;
 
 Hooks.once("ready", () => {
     if (!game.user.isGM) return;

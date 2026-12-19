@@ -1,7 +1,7 @@
-import { updateMessage, REROLL_SOCKET } from "./pursuit-shared.mjs";
+import { conditionHolders, setCondition, updateMessage, REROLL_SOCKET } from "./pursuit-shared.mjs";
 import { renderComplexRoundContent } from "./pursuit-complex-render.mjs";
 import { onExcludePair, onIgnoreQuarry, onEndPursuit } from "./pursuit-complex-catch.mjs";
-import { applyComplexAction } from "./pursuit-round-complex.mjs";
+import { applyComplexAction, _isActiveComplexTurn } from "./pursuit-round-complex.mjs";
 import {
     _onJoinQuarry, _onJoinPursuers, _onRemoveParticipant,
     _onRollInitiative, _onStart,
@@ -44,6 +44,7 @@ const _actions = {
     rollInitiative:    _onRollInitiative,
     start:             _onStart,
     rollSkill:         _onRollSkill,
+    skipRoll:          _onSkipRoll,
     removeCondition:   _onRemoveCondition,
     rollStrengthEscape: _onRollStrengthEscape,
     createObstacle:    _onCreateObstacle,
@@ -92,14 +93,37 @@ async function _onRollSkill(message, ev, target) {
     await checkExhaustion(actor, participant, newActionsTaken);
 }
 
+/** Spend the turn without moving. It still counts towards exhaustion. */
+async function _skipTurn(message, actor, tokenUuid, extraParticipantFields = {}) {
+    const liveData    = game.messages.get(message.id)?.flags?.["wfrp4e-pursuits"] ?? {};
+    const participant = [...(liveData.quarry ?? []), ...(liveData.pursuers ?? [])].find(p => p.tokenUuid === tokenUuid);
+    const isTheirTurn = _isActiveComplexTurn(liveData, tokenUuid);
+    await applyComplexAction(message, liveData, tokenUuid, { isSkip: true, extraParticipantFields });
+    if (isTheirTurn) await checkExhaustion(actor, participant, (participant.actionsTaken ?? 0) + 1);
+}
+
+async function _onSkipRoll(message, ev, target) {
+    const { actorUuid, tokenUuid } = target.dataset;
+    const actor = actorUuid ? await fromUuid(actorUuid) : null;
+    if (!game.user.isGM && !actor?.isOwner) {
+        ui.notifications.warn(game.i18n.localize("PURSUITS.NotYourTurn"));
+        return;
+    }
+    await _skipTurn(message, actor, tokenUuid);
+}
+
 async function _onRemoveCondition(message, ev, target) {
     const { actorUuid, tokenUuid, condition } = target.dataset;
     const actor = actorUuid ? await fromUuid(actorUuid) : null;
     if (!actor) return;
-    await actor.removeCondition(condition);
-
-    const liveData = game.messages.get(message.id)?.flags?.["wfrp4e-pursuits"] ?? {};
-    await applyComplexAction(message, liveData, tokenUuid, { isReroll: false, isSkip: true, messageId: null });
+    if (!game.user.isGM && !actor.isOwner) {
+        ui.notifications.warn(game.i18n.localize("PURSUITS.NotYourTurn"));
+        return;
+    }
+    const liveData    = game.messages.get(message.id)?.flags?.["wfrp4e-pursuits"] ?? {};
+    const participant = [...(liveData.quarry ?? []), ...(liveData.pursuers ?? [])].find(p => p.tokenUuid === tokenUuid);
+    for (const holder of conditionHolders(actor, participant, condition)) await setCondition(holder, condition, false);
+    await _skipTurn(message, actor, tokenUuid);
 }
 
 async function _onRollStrengthEscape(message, ev, target) {
@@ -115,7 +139,9 @@ async function _onRollStrengthEscape(message, ev, target) {
     const participant = [...(flags.quarry ?? []), ...(flags.pursuers ?? [])]
         .find(p => p.tokenUuid === tokenUuid);
 
-    const test = await actor.setupCharacteristic("s", {
+    const holder = conditionHolders(actor, participant, "entangled")[0] ?? actor;
+
+    const test = await holder.setupCharacteristic("s", {
         appendTitle: " - Escape Entanglement",
         skipTargets: true,
     });
@@ -127,9 +153,9 @@ async function _onRollStrengthEscape(message, ev, target) {
     const thresholdSl   = Math.floor((thresholdRoll - threshold) / 10);
 
     const freed = actorSl > thresholdSl;
-    if (freed) await actor.removeCondition("entangled");
+    if (freed) await setCondition(holder, "entangled", false);
 
-    const pName = participant?.name ?? actor.name;
+    const pName = holder === actor ? (participant?.name ?? actor.name) : holder.name;
     const resultMsg = freed
         ? `<strong>${pName}</strong> breaks free from entanglement!`
         : `<strong>${pName}</strong> fails to break free (SL ${actorSl} vs. ${thresholdSl}) and remains entangled.`;
@@ -137,13 +163,7 @@ async function _onRollStrengthEscape(message, ev, target) {
         content: `<div class="pursuit-card pursuit-notification"><p>${resultMsg}</p></div>`,
     });
 
-    const liveData = game.messages.get(message.id)?.flags?.["wfrp4e-pursuits"] ?? {};
-    await applyComplexAction(message, liveData, tokenUuid, {
-        isReroll:             false,
-        isSkip:               true,
-        messageId:            null,
-        extraParticipantFields: freed ? { entangledThreshold: null } : {},
-    });
+    await _skipTurn(message, actor, tokenUuid, freed ? { entangledThreshold: null } : {});
 }
 
 async function _onCreateObstacle(message, ev, target) {

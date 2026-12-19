@@ -1,3 +1,5 @@
+import { getMount, setCondition } from "../chat/pursuit-shared.mjs";
+
 async function _applyFallDamage(uuid, yards, name) {
     const actor = await fromUuid(uuid);
     if (!actor) return;
@@ -38,9 +40,9 @@ export const OBSTACLE_TABLE = [
             },
             "Ride": async (uuid, _sl, _entry, name) => {
                 const actor = await fromUuid(uuid);
-                const mountActor = actor?.system?.mount;
+                const mountActor = getMount(actor);
                 if (mountActor) {
-                    await mountActor.addCondition?.("prone");
+                    await setCondition(mountActor, "prone", true);
                     await ChatMessage.create({
                         content: `<div class="pursuit-card pursuit-notification"><p><strong>${name}</strong>'s mount trips over the log and gains the Prone Condition!</p></div>`,
                     });

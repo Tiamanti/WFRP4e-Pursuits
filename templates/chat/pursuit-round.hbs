@@ -40,9 +40,14 @@
                 {{localize "PURSUITS.Untangle"}}
             </button>
             {{else}}
-            <button type="button" class="pursuit-roll-btn" data-action="rollSkill" data-actor-uuid="{{actorUuid}}" data-token-uuid="{{tokenUuid}}">
-                {{localize "PURSUITS.Roll"}}
+            <button type="button" class="pursuit-roll-btn" data-action="rollSkill" data-actor-uuid="{{actorUuid}}" data-token-uuid="{{tokenUuid}}" data-tooltip aria-label="{{localize "PURSUITS.Roll"}}">
+                <i class="fa-solid fa-dice-d20" inert></i>
             </button>
+            {{#unless hasResult}}
+            <button type="button" class="pursuit-roll-btn" data-action="skipRoll" data-actor-uuid="{{actorUuid}}" data-token-uuid="{{tokenUuid}}">
+                {{localize "PURSUITS.Skip"}}
+            </button>
+            {{/unless}}
             {{/if}}
             {{/unless}}
         </div>
@@ -64,9 +69,14 @@
                 {{localize "PURSUITS.Untangle"}}
             </button>
             {{else}}
-            <button type="button" class="pursuit-roll-btn" data-action="rollSkill" data-actor-uuid="{{actorUuid}}" data-token-uuid="{{tokenUuid}}">
-                {{localize "PURSUITS.Roll"}}
+            <button type="button" class="pursuit-roll-btn" data-action="rollSkill" data-actor-uuid="{{actorUuid}}" data-token-uuid="{{tokenUuid}}" data-tooltip aria-label="{{localize "PURSUITS.Roll"}}">
+                <i class="fa-solid fa-dice-d20" inert></i>
             </button>
+            {{#unless hasResult}}
+            <button type="button" class="pursuit-roll-btn" data-action="skipRoll" data-actor-uuid="{{actorUuid}}" data-token-uuid="{{tokenUuid}}">
+                {{localize "PURSUITS.Skip"}}
+            </button>
+            {{/unless}}
             {{/if}}
             {{/unless}}
         </div>

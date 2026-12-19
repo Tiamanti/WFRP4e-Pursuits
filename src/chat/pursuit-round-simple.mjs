@@ -1,4 +1,4 @@
-import { updateMessage } from "./pursuit-shared.mjs";
+import { conditionHolders, updateMessage } from "./pursuit-shared.mjs";
 
 export async function renderSimpleRoundContent({
     pursuitType, round, distance, escapeDistance,
@@ -20,8 +20,8 @@ export async function renderSimpleRoundContent({
             statusText:  null,
             sl:          slArray.find(r => r.tokenUuid === q.tokenUuid)?.sl ?? null,
             hasResult:   slArray.some(r => r.tokenUuid === q.tokenUuid),
-            isProne:     !!(actor?.hasCondition?.("prone")),
-            isEntangled: !!(actor?.hasCondition?.("entangled")),
+            isProne:     conditionHolders(actor, q, "prone").length > 0,
+            isEntangled: conditionHolders(actor, q, "entangled").length > 0,
             skipsRoll:   skippedUuids.includes(q.tokenUuid),
         };
     }));
@@ -34,8 +34,8 @@ export async function renderSimpleRoundContent({
             statusText:  null,
             sl:          slArray.find(r => r.tokenUuid === p.tokenUuid)?.sl ?? null,
             hasResult:   slArray.some(r => r.tokenUuid === p.tokenUuid),
-            isProne:     !!(actor?.hasCondition?.("prone")),
-            isEntangled: !!(actor?.hasCondition?.("entangled")),
+            isProne:     conditionHolders(actor, p, "prone").length > 0,
+            isEntangled: conditionHolders(actor, p, "entangled").length > 0,
             skipsRoll:   skippedUuids.includes(p.tokenUuid),
         };
     }));

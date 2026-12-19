@@ -22,7 +22,8 @@ A single Distance value tracks the chase from `0` (caught) to `10` (escaped).
 - Quarry and Pursuers joined via selected/targeted tokens; per-participant skill (Athletics / Ride / Drive) and Move Rating override for mounts and vehicles
 - Movement bonus SL applied automatically from the gap between the faster and slower sides
 - Resolution compares the worst Quarry roll against the best Pursuer roll (per the SPEC)
-- **Resolve Round** stays disabled until every participant has either rolled or been skipped via Stand Up / Untangle
+- **Resolve Round** stays disabled until every participant has either rolled, pressed **Skip**, or been skipped via Stand Up / Untangle
+- **Skip** counts as SL 0; the participant can still roll before the round is resolved
 - Multi-quarry catchup: when Distance hits `0` with more than one Quarry, the GM picks which member to sacrifice — each option shows the Distance that would result without that member's roll (always at least `1`), or **All captured** to end the pursuit
 - After a sacrifice the Pursuers can decide who stops to catch the abandoned member (subset selection) or ignore them
 - Player rerolls (Fate Points, etc.) flow back to the GM via socket and update the tracked SL automatically
@@ -41,6 +42,7 @@ Per-character position tracking, initiative-ordered turns, individual catches.
 - Individual Quarry escape and "left behind" notifications when they pull beyond the escape distance or drop behind every Pursuer
 - Per-pursuer status text reflects their closest *non-ignored* Quarry — so an Ignored pair stops showing "has caught up" once the GM resolves it
 - Round auto-advances when every active participant has rolled or been skipped
+- **Skip** ends the participant's turn without moving them. The turn still counts towards exhaustion, as do Stand Up and Untangle
 
 ### Obstacles (complex only)
 
@@ -86,7 +88,7 @@ Implements the full SPEC threshold table (action counts 10 / 15 / 18 / 20 / 21 /
 
 ### Both modes
 
-- Prone / Entangled participants show **Stand Up** / **Untangle** in place of their roll button. Clicking it removes the condition and skips that participant's roll for the round.
+- Prone / Entangled participants show **Stand Up** / **Untangle** in place of their roll button. Clicking it removes the condition and skips that participant's roll for the round. For riders this also covers their mount.
 - Reroll capture works for both GM and player rolls, in both modes.
 - Setup, round, and catch cards localize via `languages/en.json`.
 
@@ -112,7 +114,7 @@ This asks for the type of pursuit. Pass `"simple"` or `"complex"` to skip the qu
 
 | Dependency | Minimum version |
 |---|---|
-| Foundry VTT | 13 (verified 14) |
+| Foundry VTT | 14 (verified 14.371) |
 | WFRP4e system | — |
 | Up in Arms (complex only) | — |
 
