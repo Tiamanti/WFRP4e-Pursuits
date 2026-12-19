@@ -146,6 +146,22 @@ export async function renderComplexRoundContent({
 // Position diagram
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** Diagram entries from the rearmost to the foremost. */
+function _sortDiagram(participants, obstacles) {
+    // Whoever is past an obstacle is drawn after it, even a pursuer who fell just short of a quarry beside it.
+    const placed = obstacles.map(o => {
+        const past = participants.filter(p => o.navigatedBy.includes(p.tokenUuid)).map(p => p.position);
+        return { ...o, position: Math.min(o.position, ...past) };
+    });
+    // At one position, the obstacle most of them have passed comes first.
+    placed.sort((a, b) => a.position - b.position || b.navigatedBy.length - a.navigatedBy.length);
+    const passed = p => placed.findLastIndex(o => o.position === p.position && o.navigatedBy.includes(p.tokenUuid));
+    return [
+        ...participants.map(p => ({ entry: p, rank: passed(p) + 0.5 })),
+        ...placed.map((o, i) => ({ entry: o, rank: i })),
+    ].sort((a, b) => a.entry.position - b.entry.position || a.rank - b.rank).map(({ entry }) => entry);
+}
+
 /**
  * Build the SVG-ready position diagram data. Pure layout math — sorts active
  * participants by position ascending (pursuers behind → quarry ahead), computes
@@ -177,14 +193,14 @@ export function _buildPositionDiagram(quarry, pursuers, caughtPending, escapeDis
         name:            obs.name,
         role:            "obstacle",
         position:        obs.position,
+        navigatedBy:     obs.navigatedBy ?? [],
         actionsTaken:    0,
         isActive:        false,
         isCaughtPending: false,
         isObstacle:      true,
     }));
 
-    const allEntries = [...participantEntries, ...obstacleEntries]
-        .sort((a, b) => a.position - b.position);
+    const allEntries = _sortDiagram(participantEntries, obstacleEntries);
 
     const nodes = allEntries.map((entry, i) => ({
         ...entry,

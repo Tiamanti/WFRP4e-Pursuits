@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Quicksand entangles, and grows stronger every round someone fails to escape it.
 - Crates of Merchandise: a failed Ride knocks the mount Prone.
 - Riders who fall from their mount get a message with a button for the GM to apply fall damage.
+- When a character fails to navigate an obstacle, their player can accept the result or change it with Fortune or a Dark Deal before anything happens. NPCs without Fortune suffer the consequences right away.
 
 ### Changed
 - An Unattended Cart Full of Cabbages blocks the way on a failure and becomes a cart and a mound of cabbages. A Bucket Full of Fish Guts becomes a slick.
@@ -24,6 +25,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Foundry 14 is now the minimum version. Verified with 14.371.
 
 ### Fixed
+- Spending Fortune for +1 SL on a pursuit roll now updates the pursuit.
+- A test rolled by someone else at the same moment is no longer mistaken for a player's reroll.
+- A pursuer who falls Prone or gets Entangled at an obstacle no longer catches the Quarry in the same move. They end up one step short.
+- The position diagram shows who is past an obstacle and who is still in front of it when they share a position.
+- Obstacle and Untangle tests are removed from chat together with the movement roll when the next participant acts.
+- Rerolling a move that was stopped by an obstacle no longer sets the participant too far back.
+- Player rerolls are applied only once when several GMs are online.
 - Very Easy and Very Hard tests were rolled at +0: Move 1 characters, unseen Rotten Floorboards and the round 10 and 23 exhaustion tests.
 - Ride and Drive now use the character's specialisation, such as Ride (Horse), instead of the bare characteristic.
 - Untangling was easier against stronger entanglements. It is now a normal opposed Strength Test.

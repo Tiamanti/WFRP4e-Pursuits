@@ -51,6 +51,8 @@ A library of 15 pre-built obstacle types drawn from the SPEC table, plus a free-
 - GM places an obstacle from the **Create Obstacle** button in the active-turn footer; the dialog shows a name, its perceived description, navigation test, consequences, and a relative-distance offset from the current lead Quarry
 - The Quarry can **Drop Obstacle** once per turn, right behind them: a Perception Test to find one (harder in emptier environments) or a trapping they carry, then a Challenging (+0) Athletics Test to deploy it. Failing that test costs the turn
 - Riders and drivers test Ride or Drive instead of the Athletics or Climb in the table. Custom obstacles always use the skill the GM chose
+- A character who fails can still reroll with Fortune or a Dark Deal, or add +1 SL, in a dialog or from the chat menu. The consequences apply once their player accepts the result. If they take too long, the GM can press **Skip** for them
+- A Pursuer left Prone or Entangled by an obstacle does not catch anyone in that move, and ends one step short of the nearest Quarry they would have reached
 - Some obstacles change when someone fails: a cart full of cabbages becomes a cart and a mound of cabbages, and a bucket of fish guts becomes a slick
 - Obstacles appear as nodes in the position diagram at their fixed position
 - When a participant reaches an obstacle they have not yet perceived, a **Perception** button replaces their roll button; the perception test result is stored per-participant
@@ -98,7 +100,7 @@ A rider who gets SL −5 or worse, or whose mount is knocked Prone by an obstacl
 ### Both modes
 
 - Prone / Entangled participants show **Stand Up** / **Untangle** in place of their roll button. Clicking it removes the condition and skips that participant's roll for the round. For riders this also covers their mount.
-- Reroll capture works for both GM and player rolls, in both modes.
+- Rerolls by the GM or a player update movement rolls and obstacle Perception tests, whether from Fortune or a Dark Deal. So does spending Fortune for +1 SL. Rerolls of other tests, such as Endurance or Untangle, do not change the outcome.
 - Setup, round, and catch cards localize via `languages/en.json`.
 
 ## Macros

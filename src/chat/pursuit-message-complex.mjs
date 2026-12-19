@@ -1,7 +1,7 @@
 import { conditionHolders, findSkillName, isSuccess, setCondition, updateMessage, REROLL_SOCKET } from "./pursuit-shared.mjs";
 import { canDropObstacle, renderComplexRoundContent } from "./pursuit-complex-render.mjs";
 import { onExcludePair, onIgnoreQuarry, onEndPursuit } from "./pursuit-complex-catch.mjs";
-import { applyComplexAction, _isActiveComplexTurn } from "./pursuit-round-complex.mjs";
+import { applyComplexAction, isNavigating, _isActiveComplexTurn } from "./pursuit-round-complex.mjs";
 import {
     _onJoinQuarry, _onJoinPursuers, _onRemoveParticipant,
     _onRollInitiative, _onStart,
@@ -26,6 +26,10 @@ export function onRenderHTML(message, html) {
         const handler = _actions[target.dataset.action];
         if (handler) {
             ev.preventDefault();
+            if (_turnActions.has(target.dataset.action) && isNavigating(message.id)) {
+                ui.notifications.warn(game.i18n.localize("PURSUITS.NavigationFirst"));
+                return;
+            }
             await handler(message, ev, target);
         }
     });
@@ -38,6 +42,8 @@ export function onRenderHTML(message, html) {
         moveRatingRow.style.display = (select.value === "Ride" || select.value === "Drive") ? "" : "none";
     });
 }
+
+const _turnActions = new Set(["rollSkill", "skipRoll", "removeCondition", "rollStrengthEscape", "rollPerception", "dropObstacle"]);
 
 const _actions = {
     joinQuarry:        _onJoinQuarry,
@@ -89,17 +95,16 @@ async function _onRollSkill(message, ev, target) {
     const liveData        = game.messages.get(message.id)?.flags?.["wfrp4e-pursuits"] ?? {};
     const messageId       = test.context?.messageId;
     const newActionsTaken = (participant.actionsTaken ?? 0) + 1;
-    await applyComplexAction(message, liveData, tokenUuid, { sl, messageId, isReroll: false, isSkip: false });
-    await checkExhaustion(actor, participant, newActionsTaken);
+    const applied = await applyComplexAction(message, liveData, tokenUuid, { sl, messageId, isReroll: false, isSkip: false });
+    if (applied !== false) await checkExhaustion(actor, participant, newActionsTaken);
 }
 
 /** Spend the turn without moving. It still counts towards exhaustion. */
 async function _skipTurn(message, actor, tokenUuid, extraParticipantFields = {}) {
     const liveData    = game.messages.get(message.id)?.flags?.["wfrp4e-pursuits"] ?? {};
     const participant = [...(liveData.quarry ?? []), ...(liveData.pursuers ?? [])].find(p => p.tokenUuid === tokenUuid);
-    const isTheirTurn = _isActiveComplexTurn(liveData, tokenUuid);
-    await applyComplexAction(message, liveData, tokenUuid, { isSkip: true, extraParticipantFields });
-    if (isTheirTurn) await checkExhaustion(actor, participant, (participant.actionsTaken ?? 0) + 1);
+    const applied     = await applyComplexAction(message, liveData, tokenUuid, { isSkip: true, extraParticipantFields });
+    if (applied !== false) await checkExhaustion(actor, participant, (participant.actionsTaken ?? 0) + 1);
 }
 
 async function _onSkipRoll(message, ev, target) {
@@ -164,7 +169,7 @@ async function _onRollStrengthEscape(message, ev, target) {
     });
 
     const fields = freed ? { entangledThreshold: null, quicksandRounds: null } : await sinkDeeper(holder, participant);
-    await _skipTurn(message, actor, tokenUuid, fields);
+    await _skipTurn(message, actor, tokenUuid, { ...fields, turnMessageIds: [test.context?.messageId].filter(Boolean) });
 }
 
 /** Change fields of an active pursuit and re-render its card. */
@@ -217,9 +222,10 @@ async function _onDropObstacle(message, ev, target) {
     const notify = key => ChatMessage.create({
         content: `<div class="pursuit-card pursuit-notification"><p>${game.i18n.format(key, { name: `<strong>${read().participant.name}</strong>` })}</p></div>`,
     });
+    const turnMessageIds = [];
     // One attempt per turn, spent as soon as anything has been rolled.
     const spendAttempt = (changes = {}) => _updatePursuit(message, {
-        quarry: read().data.quarry.map(q => q.tokenUuid === tokenUuid ? { ...q, obstacleTurn: q.actionsTaken ?? 0 } : q),
+        quarry: read().data.quarry.map(q => q.tokenUuid === tokenUuid ? { ...q, obstacleTurn: q.actionsTaken ?? 0, turnMessageIds } : q),
         ...changes,
     });
 
@@ -240,6 +246,7 @@ async function _onDropObstacle(message, ev, target) {
         const search = await actor.setupSkill("Perception", { appendTitle: " - Find an obstacle", skipTargets: true, fields: { difficulty } });
         if (!search || !mayAct()) return;
         await search.roll();
+        turnMessageIds.push(search.context.messageId);
         if (!isSuccess(Number(search.result?.SL ?? 0))) {
             await spendAttempt();
             await notify("PURSUITS.ObstacleNotFound");
@@ -255,9 +262,10 @@ async function _onDropObstacle(message, ev, target) {
         return;
     }
     await deploy.roll();
+    turnMessageIds.push(deploy.context.messageId);
     if (!isSuccess(Number(deploy.result?.SL ?? 0))) {
         await notify("PURSUITS.ObstacleDeployFailed");
-        await _skipTurn(message, actor, tokenUuid);
+        await _skipTurn(message, actor, tokenUuid, { turnMessageIds });
         return;
     }
     const { data, participant } = read();
@@ -346,8 +354,10 @@ export async function dispatchReroll(payload) {
 }
 
 export async function onTestRolled(test) {
-    if (!test.context?.reroll) return;
-    const previousMessageId = test.context.previousMessage;
+    // Fortune for +1 SL and GM edits change the test's message in place. A reroll, such as with
+    // Fortune or a Dark Deal, posts a new one.
+    const { messageId: editedMessageId, reroll, previousMessage } = test.context ?? {};
+    const previousMessageId = editedMessageId || (reroll ? previousMessage : null);
     if (!previousMessageId) return;
 
     for (const message of game.messages) {
@@ -391,18 +401,25 @@ export async function onTestRolled(test) {
         const pursuitMsgId = message.id;
         const newSl        = Number(test.result?.SL ?? 0);
 
-        let captureId;
-        captureId = Hooks.on("createChatMessage", async (newMsg) => {
-            if (newMsg.type !== "test") return;
-            Hooks.off("createChatMessage", captureId);
+        const report = async newMessageId => {
             const payload = isPerceptionReroll
-                ? { isPerceptionReroll: true, pursuitMsgId, entryTokenUuid, obstacleId: perceptionObsId, newSl, passed: isSuccess(newSl), newMessageId: newMsg.id }
-                : { pursuitType, pursuitMsgId, entryTokenUuid, newSl, newMessageId: newMsg.id };
+                ? { isPerceptionReroll: true, pursuitMsgId, entryTokenUuid, obstacleId: perceptionObsId, newSl, passed: isSuccess(newSl), newMessageId }
+                : { pursuitType, pursuitMsgId, entryTokenUuid, newSl, newMessageId };
             if (game.user.isGM) {
                 await dispatchReroll(payload);
             } else {
                 game.socket.emit(REROLL_SOCKET, { action: "reroll", ...payload });
             }
+        };
+        if (editedMessageId) {
+            await report(null);
+            return;
+        }
+        const captureId = Hooks.on("createChatMessage", async (newMsg) => {
+            // Other tests may be posted in the meantime, by others or for a Dark Deal's Corruption.
+            if (newMsg.type !== "test" || newMsg.system.test?.context.previousMessage !== previousMessageId) return;
+            Hooks.off("createChatMessage", captureId);
+            await report(newMsg.id);
         });
         return;
     }

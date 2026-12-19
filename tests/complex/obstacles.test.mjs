@@ -475,6 +475,100 @@ describe("applyComplexAction — obstacle consequence dispatch", () => {
         expect(actorStub.setupSkill).toHaveBeenCalledOnce();
     });
 
+    describe("rerolling movement after being stopped by an obstacle", () => {
+        // p1 (Move 5) started at 0 and rolled SL 4 for 3 yards, but a Closed Gate at 1 stopped them.
+        const rerollAfterBlock = async sl => {
+            failNavigation();
+            const gate = liveObs("Closed Gate");
+            const quarry = [mkP("q1", { initiative: 5, position: 10, joinOrder: 1 })];
+            await applyComplexAction(message, baseData({
+                quarry, pursuers: [mkP("p1", { initiative: 20, position: 0, joinOrder: 2, actorUuid: "Actor.p1" })], obstacles: [gate],
+            }), "p1", { sl: 4, messageId: "roll-001" });
+            const first = captureUpdatePayload();
+            actorStub.setupSkill.mockClear();
+            await applyComplexAction(message, baseData({
+                quarry,
+                pursuers:  first["flags.wfrp4e-pursuits.pursuers"],
+                obstacles: first["flags.wfrp4e-pursuits.obstacles"],
+            }), "p1", { sl, messageId: "roll-002", isReroll: true });
+            return captureUpdatePayload()["flags.wfrp4e-pursuits.pursuers"][0].position;
+        };
+
+        it("keeps them at the obstacle, without another attempt at it, when they still reach it", async () => {
+            expect(await rerollAfterBlock(0)).toBe(1);
+            expect(actorStub.setupSkill).not.toHaveBeenCalled();
+        });
+
+        it("moves them back to where they started when they no longer move", async () => {
+            expect(await rerollAfterBlock(-3)).toBe(0);
+        });
+    });
+
+    describe("a pursuer who reaches the quarry but fails at an obstacle on the way", () => {
+        // q1 is at 3, just past an obstacle at 1. p1 (Move 5) rolls SL 4 for 3 yards.
+        const chase = async (name, { sl = "-1", skill = "Athletics", ...overrides } = {}) => {
+            const conditions = new Set();
+            actorStub.addCondition = vi.fn(async c => { conditions.add(c); });
+            actorStub.hasCondition = c => conditions.has(c);
+            actorStub.setupSkill   = vi.fn().mockResolvedValue({ roll: vi.fn(), result: { SL: sl } });
+            await applyComplexAction(message, baseData({
+                quarry:    [mkP("q1", { initiative: 5, position: 3, joinOrder: 1 })],
+                pursuers:  [{ ...mkP("p1", { initiative: 20, position: 0, joinOrder: 2, actorUuid: "Actor.p1" }), skill }],
+                obstacles: [liveObs(name)],
+                ...overrides,
+            }), "p1", { sl: 4, messageId: "roll-001" });
+            const payload = captureUpdatePayload();
+            return {
+                state:    payload["flags.wfrp4e-pursuits.state"],
+                position: payload["flags.wfrp4e-pursuits.pursuers"][0].position,
+                distance: payload["flags.wfrp4e-pursuits.distance"],
+                quarry:   payload["flags.wfrp4e-pursuits.quarry"].map(q => q.tokenUuid),
+                payload,
+            };
+        };
+
+        it.each([["Prone", "Large Log"], ["Entangled", "Haystack"]])("does not catch them while %s", async (_condition, name) => {
+            expect(await chase(name)).toMatchObject({ state: undefined, position: 2, distance: 1, quarry: ["q1"] });
+        });
+
+        it("catches them after a success", async () => {
+            expect(await chase("Large Log", { sl: "1" })).toMatchObject({ state: "complete", position: 3 });
+        });
+
+        it("catches them after a failure that leaves them standing", async () => {
+            expect(await chase("Filthy Puddle")).toMatchObject({ state: "complete", position: 3 });
+        });
+
+        it("does not run past a quarry further back either", async () => {
+            const quarry = [
+                mkP("q1", { initiative: 5, position: 3, joinOrder: 1 }),
+                mkP("q2", { initiative: 4, position: 2, joinOrder: 3 }),
+            ];
+            const { position, payload } = await chase("Large Log", { quarry });
+            expect(position).toBe(1);
+            expect(payload["flags.wfrp4e-pursuits.caughtPending"]).toEqual([]);
+        });
+
+        it("still runs past a quarry they chose to ignore", async () => {
+            const ignoredPairs = [{ quarryTokenUuid: "q1", pursuerTokenUuid: "p1" }];
+            const quarry = [
+                mkP("q1", { initiative: 5, position: 2, joinOrder: 1 }),
+                mkP("q2", { initiative: 4, position: 9, joinOrder: 3 }),
+            ];
+            expect((await chase("Large Log", { quarry, ignoredPairs })).position).toBe(3);
+        });
+
+        it("cannot catch them by rerolling the movement either", async () => {
+            const { payload } = await chase("Large Log");
+            await applyComplexAction(message, baseData({
+                quarry:    payload["flags.wfrp4e-pursuits.quarry"],
+                pursuers:  payload["flags.wfrp4e-pursuits.pursuers"],
+                obstacles: payload["flags.wfrp4e-pursuits.obstacles"],
+            }), "p1", { sl: 5, messageId: "roll-002", isReroll: true });
+            expect(captureUpdatePayload()["flags.wfrp4e-pursuits.pursuers"][0].position).toBe(2);
+        });
+    });
+
     it("quicksand starts at Strength d10 + 20 and counts rounds", async () => {
         failNavigation();
         const { pursuer } = await actAs("Athletics", [liveObs("Quicksand")]);

@@ -43,6 +43,8 @@ CONFIG.queries[CONDITION_QUERY] = onConditionQuery;
 Hooks.once("ready", () => {
     if (!game.user.isGM) return;
     game.socket.on(REROLL_SOCKET, async (msg) => {
+        // With several GMs online, only one may apply it.
+        if (game.users.activeGM !== game.user) return;
         if (msg?.action === "reroll") {
             await dispatchReroll(msg);
         } else if (msg?.action === "deleteMessages") {

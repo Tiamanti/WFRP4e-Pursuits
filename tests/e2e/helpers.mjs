@@ -350,7 +350,7 @@ export async function createObstacle(fw, obstacleIndex, relativeDistance) {
     await fw.waitFor(() =>
         document.querySelector('.pursuit-card.pursuit-round [data-action="createObstacle"]') ? true : null
     )
-    await fw.clickInLastChatMessage('[data-action="createObstacle"]')
+    await fw.clickInLastChatMessageContaining(ROUND_CARD, '[data-action="createObstacle"]')
     await fw.waitFor(() =>
         document.querySelector(".obstacle-dialog .obstacle-select") ? true : null
     )
@@ -383,7 +383,7 @@ export async function createCustomObstacle(fw, {
     await fw.waitFor(() =>
         document.querySelector('.pursuit-card.pursuit-round [data-action="createObstacle"]') ? true : null
     )
-    await fw.clickInLastChatMessage('[data-action="createObstacle"]')
+    await fw.clickInLastChatMessageContaining(ROUND_CARD, '[data-action="createObstacle"]')
     await fw.waitFor(() =>
         document.querySelector(".obstacle-dialog .obstacle-select") ? true : null
     )
@@ -432,6 +432,22 @@ export function clickRollSkill(fw, tokenUuid) {
         ".pursuit-card.pursuit-round",
         `[data-action="rollSkill"][data-token-uuid="${tokenUuid}"]`,
     )
+}
+
+/** Wait until exactly these tests are left in chat, named by their skill or characteristic. */
+export async function waitForTests(fw, expected) {
+    await fw.waitFor(expected => {
+        const tests = game.messages.contents.filter(m => m.type === "test").map(m => m.system.test.skill?.name ?? m.system.test.characteristicKey)
+        return JSON.stringify(tests) === JSON.stringify(expected) ? true : null
+    }, WAIT_TIMEOUT, expected)
+}
+
+/** Accept the consequences of a failed obstacle test. */
+export async function acceptNavigation(fw) {
+    const button = '.pursuit-navigation-dialog [data-action="accept"]'
+    await fw.waitForSelector(button)
+    await fw.executeInFoundry(sel => { document.querySelector(sel).click(); return true }, button)
+    await fw.waitForNoSelector(button)
 }
 
 /** Put one world actor on the back of another. Undone by resetActorEffects. */

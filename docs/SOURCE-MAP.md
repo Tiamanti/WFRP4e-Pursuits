@@ -132,6 +132,9 @@ Re-exports for test compatibility (the actual implementations are in the split f
 ### `src/chat/exhaustion.mjs`
 `checkExhaustion(actor, participant, actionsTaken)` — checks `actionsTaken` against the threshold table (rounds 10/15/18/20–26). Athletics: opens Endurance dialog, applies `fatigued` on failure. Ride/Drive: posts notification + Charm Animal reminder. Called from `_onRollSkill` in `pursuit-message-complex.mjs`.
 
+### `src/chat/navigation.mjs`
+`settleNavigation({ messageId, pursuitMessageId, participant, obstacle, isStale })` → `{ passed, sl } | null` — lets the player accept or reroll a failed obstacle test. `null` when their turn ended in the meantime.
+
 ### `src/chat/falls.mjs`
 `rollDice(formula)`, `applyFallDamage(uuid, yards, name)`, `postMountFall(actorUuid, name)` and its button handler `onApplyFall(message)`.
 

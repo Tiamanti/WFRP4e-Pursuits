@@ -4,7 +4,7 @@ import {
     getComplexTokenData, getTokenData, joinPursuit, rollInitiativeOrdered, rollSkill,
     rollForSL, rollPerception,
     createObstacle, createCustomObstacle, waitForObstacleInDiagram, waitForNoObstacleInDiagram,
-    removeActorCondition, clickRollSkill, clickRollPerception, selectTestType,
+    acceptNavigation, removeActorCondition, clickRollSkill, clickRollPerception, selectTestType,
 } from "../helpers.mjs"
 import { OBSTACLE_TABLE_META as OBSTACLE_TABLE } from "./obstacle-table-meta.mjs"
 
@@ -72,6 +72,7 @@ test.describe("complex pursuit: obstacles", () => {
         await clickRollSkill(fw, guard.tokenUuid)
         await fw.submitDialog()   // movement dialog
         await fw.submitDialog()   // navigation dialog
+        await acceptNavigation(fw)
 
         // −0 SL is still a failure → Large Log consequence → prone applied + notification posted.
         await fw.waitForSelector(".pursuit-notification")
@@ -116,6 +117,7 @@ test.describe("complex pursuit: obstacles", () => {
         await clickRollSkill(fw, guard.tokenUuid)
         await fw.submitDialog()
         await fw.submitDialog()
+        await acceptNavigation(fw)
 
         // Guard not in navigatedBy → obstacle node remains in diagram.
         await waitForObstacleInDiagram(fw)
@@ -233,6 +235,7 @@ test.describe("complex pursuit: obstacles", () => {
         await clickRollSkill(fw, guard.tokenUuid)
         await fw.submitDialog()
         await fw.submitDialog()
+        await acceptNavigation(fw)
 
         // Consequences notification posted even on fail.
         await fw.waitForSelector(".pursuit-notification")
@@ -258,11 +261,13 @@ test.describe("complex pursuit: obstacles", () => {
         await clickRollSkill(fw, guard.tokenUuid)
         await fw.submitDialog()   // movement dialog
         await fw.submitDialog()   // navigation dialog
+        await acceptNavigation(fw)
 
         // Notification posted confirming consequences.
         await fw.waitForSelector(".pursuit-notification")
 
         // Quarry takes their turn so guard's next turn begins.
+        await fw.waitForSelector(`.pursuit-card.pursuit-round [data-action="rollSkill"][data-token-uuid="${quarry.tokenUuid}"]`)
         await rollSkill(fw, quarry, 0)
 
         // Guard's next turn: Entangled → Untangle button must be shown instead of the normal Roll button.
@@ -290,6 +295,7 @@ test.describe("complex pursuit: obstacles", () => {
         await clickRollSkill(fw, guard.tokenUuid)
         await fw.submitDialog()   // movement dialog
         await fw.submitDialog()   // navigation dialog
+        await acceptNavigation(fw)
 
         // Fall damage notification appears.
         await fw.waitForSelector(".pursuit-notification")
@@ -335,6 +341,7 @@ test.describe("complex pursuit: obstacles", () => {
         await clickRollSkill(fw, guard.tokenUuid)
         await fw.submitDialog()   // movement dialog
         await fw.submitDialog()   // navigation dialog
+        await acceptNavigation(fw)
 
         // Text-fallback notification must name the obstacle and repeat consequencesText.
         await fw.waitForSelector(".pursuit-notification")
@@ -368,6 +375,7 @@ test.describe("complex pursuit: obstacles", () => {
         await clickRollSkill(fw, guard.tokenUuid)
         await fw.submitDialog()
         await fw.submitDialog()
+        await acceptNavigation(fw)
 
         // blocksProgress=true → guard not added to navigatedBy → obstacle node remains.
         await waitForObstacleInDiagram(fw)
@@ -434,6 +442,7 @@ test.describe("complex pursuit: all obstacles — each pursuer fails navigation 
         await clickRollSkill(fw, token.tokenUuid)
         await fw.submitDialog()
         if (needsNav)  await fw.submitDialog()
+        if (needsNav)  await acceptNavigation(fw)
         if (needsInit) await fw.submitDialog()
         // Twisted Ankle asks which leg is hurt.
         if (obsEntry.name === "Pothole" && needsNav && pursuitSkill === "Athletics") await fw.submitDialog()

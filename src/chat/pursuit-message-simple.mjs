@@ -16,7 +16,7 @@ export async function applySimpleReroll({ pursuitMsgId, entryTokenUuid, newSl, n
 
     const updatedSlResults = liveSlResults.map(r =>
         r.tokenUuid === entryTokenUuid
-            ? { ...r, sl: newSl, messageIds: [...(r.messageIds ?? []), newMessageId] }
+            ? { ...r, sl: newSl, messageIds: [...(r.messageIds ?? []), newMessageId].filter(Boolean) }
             : r
     );
 

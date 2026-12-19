@@ -172,6 +172,11 @@
     }
 }
 
+.pursuit-navigation-dialog .form-footer button {
+    flex: 1;
+    white-space: nowrap;
+}
+
 .pursuit-start-btn {
     width: 100%;
     cursor: pointer;

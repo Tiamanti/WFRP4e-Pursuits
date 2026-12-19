@@ -110,16 +110,17 @@ export function _matchPursuerToQuarry(quarryMember, pursuers, ignoredPairs = [])
 
 /**
  * Delete the participant's pending action chat messages and return a copy of
- * the participant with `lastSl`, `lastActionType`, `lastActionMessageIds`
- * cleared. Used by applyComplexAction, onExcludePair, and onEndPursuit.
+ * the participant with `lastSl`, `lastActionType`, `lastActionMessageIds`,
+ * `turnMessageIds` cleared. Used by applyComplexAction, onExcludePair, and onEndPursuit.
  */
 export function _finalizePendingAction(participant) {
     if (!participant) return participant;
-    deleteMessages(participant.lastActionMessageIds ?? []);
+    deleteMessages([...(participant.lastActionMessageIds ?? []), ...(participant.turnMessageIds ?? [])]);
     return {
         ...participant,
         lastSl:               null,
         lastActionType:       null,
         lastActionMessageIds: [],
+        turnMessageIds:       [],
     };
 }

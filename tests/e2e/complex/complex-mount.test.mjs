@@ -1,6 +1,6 @@
 import { expect, test } from "../fw.mjs"
 import {
-    clickRollSkill, createObstacle, getComplexTokenData, joinPursuit, mountActor, rollForSL,
+    acceptNavigation, clickRollSkill, createObstacle, getComplexTokenData, joinPursuit, mountActor, rollForSL,
     rollInitiativeOrdered, rollSkill, waitForCondition,
 } from "../helpers.mjs"
 
@@ -43,6 +43,7 @@ async function fallAndStandUp(fw, as, { rider, quarry }) {
     await clickRollSkill(as, rider.tokenUuid)
     await as.submitDialog()
     await as.submitDialog()
+    await acceptNavigation(as)
 
     await waitForCondition(fw, "Horse", "prone")
     await waitForCondition(fw, "Rider", "prone", false)
