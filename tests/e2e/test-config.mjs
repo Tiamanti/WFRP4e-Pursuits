@@ -7,10 +7,10 @@ const runner = (name, options) => character(name, { characteristics: { ag: 40 },
 export default defineWorld(import.meta.url, {
     foundry: "14.363",
     world: "pursuit-test",
-    system: "wfrp4e@9.6.1",
+    system: "wfrp4e@10.2.1",
     modules: [
-        "warhammer-lib@3.3.0",
-        "wfrp4e-core@8.0.0",
+        "warhammer-lib@3.5.2",
+        "wfrp4e-core@8.0.2",
         "wfrp4e-up-in-arms@7.2.0",
         { id: "wfrp4e-pursuits", path: "../..", build: "npm run release" },
     ],
