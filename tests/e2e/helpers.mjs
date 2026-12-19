@@ -202,6 +202,18 @@ export async function removeActorCondition(fw, actorName, condition) {
     }, actorName, condition)
 }
 
+/**
+ * Remove every effect from every world actor, so conditions left by one test cannot affect the next.
+ * @param {import("../../src/framework.mjs").FoundryTestFramework} fw
+ */
+export async function resetActorEffects(fw) {
+    await fw.executeInFoundry(async () => {
+        for (const actor of game.actors) {
+            if (actor.effects.size) await actor.deleteEmbeddedDocuments("ActiveEffect", [], { deleteAll: true })
+        }
+    })
+}
+
 // ── Pursuit-card visual state helpers ───────────────────────────────────────
 // All of these are project-specific: they encode the DOM markers produced by
 // pursuit-round*.hbs, pursuit-caught.hbs etc.

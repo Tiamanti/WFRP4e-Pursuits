@@ -212,7 +212,7 @@ test.describe("complex pursuit: reroll tracking", () => {
         // Exercises the socket path in wfrp4e-pursuits.mjs:
         //   game.socket.on(REROLL_SOCKET, async (msg) => { ... await dispatchReroll(msg) })
         //
-        // Strategy: after Guard 1's initial roll (SL=0), open a second browser context
+        // Strategy: after Guard 1's initial roll (SL=-1: Fortune rerolls need a failed test), open a second browser context
         // logged in as the configured playerUser (who owns Guard 1). The Player uses the
         // actual WFRP4e Reroll UI (right-click → Reroll → submit dialog with controlled
         // dice). Because that page has a distinct socket connection, onTestRolled emits
@@ -222,10 +222,10 @@ test.describe("complex pursuit: reroll tracking", () => {
         // Requires: Guard 1 actor owned by the Player user in the test world.
         //
         // Setup: Guard 1 (move=4) + Quarry 1 (move=4), startDistance=5, escapeDistance=7
-        // Guard 1 acts first. Reroll SL: 0 → 4.
-        //   prevDist = _complexDistanceMoved(0, 4) = 1
+        // Guard 1 acts first. Reroll SL: -1 → 4.
+        //   prevDist = _complexDistanceMoved(-1, 4) = 0
         //   newDist  = _complexDistanceMoved(4, 4) = 2
-        //   delta = +1 → Guard pos: 1 → 2
+        //   delta = +2 → Guard pos: 0 → 2
         // Quarry 1 SL=0 → pos=6. Distance = 6 − 2 = 4 → Round 2 "is 4 behind quarry".
         await fw.sendChatCommand("/pursuit complex")
         await fw.waitForTextInLastChatMessage("Complex Pursuit")
@@ -243,9 +243,9 @@ test.describe("complex pursuit: reroll tracking", () => {
         await fw.clickInLastChatMessage('[data-action="start"]')
         await fw.waitForTextInLastChatMessageContaining(".pursuit-card.pursuit-round", "Round 1")
 
-        // Guard 1 initial roll SL=0 → pos=1
-        await rollNextActive(fw, tokens, 0)
-        await waitForRowSL(fw, "Guard 1", 0)
+        // Guard 1 initial roll SL=-1 → pos=0
+        await rollNextActive(fw, tokens, -1)
+        await waitForRowSL(fw, "Guard 1", -1)
 
         // Open a Player browser context (distinct socket connection, dice extension loaded).
         // Player owns Guard 1, so they can right-click → Reroll on Guard 1's test card.

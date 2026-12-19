@@ -1,11 +1,12 @@
 # E2E Test Catalog
 
 End-to-end suite for the WFRP4e Pursuits module. Tests drive a real Foundry
-instance via `foundryvtt-test-framework` (Puppeteer-based) and assert on chat
-card DOM rather than module flags.
+instance via `foundryvtt-test-framework` and assert on chat card DOM rather
+than module flags. The same files run headless (Vitest, the default) or in
+Chromium (Playwright).
 
-- Runner config: `vitest.e2e.config.mjs` (forks pool, `singleFork: true`,
-  60 s per-test / 120 s hook timeouts).
+- Runner config: `vitest.e2e.config.mjs` (headless) and
+  `playwright.config.mjs` (browser).
 - Token table & prerequisites: `tests/e2e/SETUP.md`. Requires a populated
   `tests/e2e/config.mjs` (copy from `config.example.mjs`), a running Foundry
   install, the wfrp4e system, the `wfrp4e-pursuits` module, and (for complex
@@ -24,11 +25,14 @@ card DOM rather than module flags.
 | `tests/e2e/complex/complex-catch.test.mjs` | 6 | mid-round catch, dialog branching (exclude / ignore / end), multi-quarry simultaneous catch |
 | `tests/e2e/complex/complex-escape.test.mjs` | 3 | end-of-round escape, off-by-one boundary, multi-quarry split outcome |
 | `tests/e2e/complex/complex-prone.test.mjs` | 4 | SL ≤ -5 applies prone, removeCondition → skip → auto-advance, prone blocks movement |
+| `tests/e2e/ui/roll-button.headless.test.mjs` | 2 | Example UI test: click Roll → `setupSkill` → dialog → SL on the card. Headless only (`*.headless.test.mjs`) |
 | `tests/e2e/complex/complex-reroll.test.mjs` | 5 | `_applyPositionDelta`, mid- and end-of-round reroll-triggered catches, last-actor reroll auto-advances |
 
 Shared infrastructure:
 
-- `tests/e2e/fw.mjs` — singleton `FoundryTestFramework` started in `beforeAll`.
+- `tests/e2e/fw.mjs` — exports `test` / `expect` for whichever runner is
+  executing: `fw.headless.mjs` or `fw.browser.mjs`. Both clear chat and actor
+  effects before every test.
 - `tests/e2e/setup.mjs` — one-shot setup script (`npm run setup:e2e`).
 - `tests/e2e/timeouts.mjs` — centralised timeout constants (`BOOT_TIMEOUT`,
   `TEST_TIMEOUT`, `WAIT_TIMEOUT`). `vitest.e2e.config.mjs` and every test
@@ -379,7 +383,9 @@ the code but the wall-clock timing assumptions may bite:
 3. Compute target SLs from the public formulas in this doc rather than
    hard-coding distances; that's how recent test fixes (`33ff786`) caught
    the per-roll escape ordering issue.
-4. End every test in a *visible* outcome assertion (banner, notification
+4. To drive the UI with realistic clicks or spy on Foundry methods, name the
+   file `*.headless.test.mjs` and follow `ui/roll-button.headless.test.mjs`.
+5. End every test in a *visible* outcome assertion (banner, notification
    text) rather than poking flags — this is the convention enforced in
    `866598c test(e2e): align with current code, prefer DOM checks over
    flag inspection`.
@@ -389,7 +395,8 @@ the code but the wall-clock timing assumptions may bite:
 ```bash
 cp tests/e2e/config.example.mjs tests/e2e/config.mjs   # fill in paths
 npm run setup:e2e                                       # one-shot copy
-npm run test:e2e                                        # full suite
+npm run test:e2e                                        # full suite, headless
+npm run test:e2e:browser                                # full suite, Chromium
 npx vitest run --config vitest.e2e.config.mjs tests/e2e/simple/simple-catch.test.mjs
 ```
 

@@ -51,20 +51,28 @@ The test world must have at least two Foundry users:
 ## Running the Tests
 
 ```bash
-npm run test:e2e                                       # run all tests
-npx playwright test tests/e2e/simple/simple-catch.test.mjs   # single file
-npx playwright test -g "catches Thief"                 # filter by test title
+npm run test:e2e                                       # run all tests, headless
+npm run test:e2e -- simple-catch                       # single file
+npm run test:e2e -- -t "catches Thief"                 # filter by test title
+npm run test:e2e:watch                                 # rerun when a test changes
 
+npm run test:e2e:browser                               # run all tests in Chromium
 npm run test:e2e:ui                                    # interactive UI mode
 npm run test:e2e:debug                                 # step through with Playwright inspector
 ```
+
+The tests use the module build copied into `test-data/`. After changing the module, run `npm run setup:e2e` again.
+
+Headless runs pick a free port, so your own Foundry can stay open. Browser runs use `foundryServerPort` and refuse to start if it is taken.
 
 Tests run sequentially in a single Foundry instance (`workers: 1, fullyParallel: false`).
 Each worker starts and stops Foundry once for the whole run.
 
 ## Debugging a failed test
 
-On any failed test, Playwright drops a `trace.zip` (full DOM/console/network timeline) and a final screenshot into `test-results/<test-name>/`. The HTML report (`npm run test:e2e:report`) links to both.
+Headless: the page HTML at the moment of failure is saved to `test-results/<test-name>.html`, and Foundry's console output to `test-data/Logs/headless-*.log`.
+
+Browser: on any failed test, Playwright drops a `trace.zip` (full DOM/console/network timeline) and a final screenshot into `test-results/<test-name>/`. The HTML report (`npm run test:e2e:report`) links to both.
 
 ```bash
 npm run test:e2e:report                          # open the HTML report

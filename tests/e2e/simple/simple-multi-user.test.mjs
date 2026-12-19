@@ -38,7 +38,7 @@ test.describe("simple pursuit: multi-user flows", () => {
         // Guard 1 (pursuer, owned by Player) + Scout (quarry, owned by Player2).
         // startDistance=5, escapeDistance=10.
         //
-        // Player rolls Guard 1: SL=0 → reroll SL=4 → pursuerBestSL=4
+        // Player rolls Guard 1: SL=−1 → reroll SL=4 → pursuerBestSL=4
         // Player2 rolls Scout:  SL=−1 → reroll SL=−3 → quarryBestSL=−3
         //
         // Both move=4 (no move bonus for simple pursuits).
@@ -55,17 +55,17 @@ test.describe("simple pursuit: multi-user flows", () => {
         const scout  = await getTokenData(fw, "Scout")
         const guard1 = await getTokenData(fw, "Guard 1")
 
-        // Player session: roll Guard 1 SL=0, then reroll to SL=4.
+        // Player session: roll Guard 1 SL=−1 (Fortune rerolls need a failed test), then reroll to SL=4.
         const playerFw = await fw.openAsUser(fw.config.playerUser ?? "Player")
         try {
             await playerFw.openChat()
-            await playerFw.queueDiceOverride(100, 1, rollForSL(guard1.skill, 0))
+            await playerFw.queueDiceOverride(100, 1, rollForSL(guard1.skill, -1))
             await playerFw.clickInLastChatMessageContaining(
                 ".pursuit-card.pursuit-round",
                 `[data-action="rollSkill"][data-token-uuid="${guard1.tokenUuid}"]`
             )
             await playerFw.submitDialog()
-            await waitForRowSL(fw, "Guard 1", 0)
+            await waitForRowSL(fw, "Guard 1", -1)
 
             await playerFw.queueDiceOverride(100, 1, rollForSL(guard1.skill, 4))
             await playerFw.rightClickLastChatMessage("Use a Fortune point to reroll")

@@ -8,10 +8,11 @@ Module: WFRP4e Simple+Complex pursuit chat cards. Single ESM bundle (`src/wfrp4e
 npm run build    # rollup --watch → foundry-path.js target
 npm run release  # production bundle
 npm test         # vitest unit tests (Node, stubs in tests/setup.mjs)
-npm run test:e2e # playwright, workers=1 (sequential), boots real Foundry
+npm run test:e2e # vitest, headless: real Foundry server + client on a simulated DOM
+npm run test:e2e:browser # same tests in Chromium (playwright)
 ```
 
-E2E: requires `tests/e2e/config.mjs` (copy from `config.example.mjs`) and named tokens; see `tests/e2e/SETUP.md`.
+E2E: requires `tests/e2e/config.mjs` (copy from `config.example.mjs`) and named tokens; see `tests/e2e/SETUP.md`. They test the build copied into `test-data/`, so run `npm run setup:e2e` after changing the module.
 
 ## Invariants
 
