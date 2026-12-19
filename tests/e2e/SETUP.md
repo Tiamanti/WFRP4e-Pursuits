@@ -45,6 +45,10 @@ Browser mode needs Chromium once: `npx playwright install chromium`.
 Tests run sequentially in a single Foundry instance (`workers: 1, fullyParallel: false`).
 Each worker starts and stops Foundry once for the whole run.
 
+## Running on GitHub
+
+The `Tests` workflow runs unit tests on every pull request and push to `master`. The e2e tests run for version tags, or by hand from the Actions tab. They need the repository secrets `FOUNDRY_LICENSE_KEY`, `FOUNDRY_ACCEPT_EULA` and `FOUNDRY_API_KEY`. Close your own Foundry while they run.
+
 ## Debugging a failed test
 
 Headless: the page HTML at the moment of failure is saved to `test-results/<test-name>.html`, and Foundry's console output to `.foundry-test/Logs/headless-*.log`.

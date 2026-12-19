@@ -1,0 +1,49 @@
+name: Tests
+
+on:
+  push:
+    branches: [master]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+
+  # Uses the Foundry licence, which covers one running instance: close your own Foundry first.
+  # Pull requests from forks have no access to the secrets, so this only runs for releases and by hand.
+  e2e:
+    name: End-to-end tests (headless)
+    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: foundry-license
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      # Licences are signed for a hostname, and runners get a new one every time.
+      - run: sudo hostname foundry-ci
+      # Do not cache or upload .foundry-test, test-results or ~/.cache: they contain Foundry and paid content.
+      - run: npm run test:e2e
+        env:
+          FOUNDRY_LICENSE_KEY: ${{ secrets.FOUNDRY_LICENSE_KEY }}
+          FOUNDRY_ACCEPT_EULA: ${{ secrets.FOUNDRY_ACCEPT_EULA }}
+          FOUNDRY_API_KEY: ${{ secrets.FOUNDRY_API_KEY }}
