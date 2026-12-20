@@ -27,6 +27,48 @@ async function _entangle(uuid, name, text, formula, fields = {}) {
     return { participantFields: { entangledThreshold, quicksandRounds: null, ...fields } };
 }
 
+const FILTHY_FLAG = "isFilthy";
+
+/** −2 SL to Fellowship Tests until someone removes the effect. Getting dirty twice changes nothing. */
+async function _makeFilthy(actor) {
+    if (!actor || actor.effects.some(e => e.flags?.["wfrp4e-pursuits"]?.[FILTHY_FLAG])) return;
+    await actor.createEmbeddedDocuments("ActiveEffect", [{
+        name:        "Filthy",
+        img:         "icons/svg/acid.svg",
+        description: "<p>−2 SL to all Fellowship based Tests. Remove this effect once the character gets clean.</p>",
+        flags:       { "wfrp4e-pursuits": { [FILTHY_FLAG]: true } },
+        system: {
+            transferData: {},
+            scriptData: [{
+                label:   "Filthy: −2 SL to Fellowship Tests",
+                trigger: "dialog",
+                script:  "args.fields.slBonus -= 2",
+                options: {
+                    hideScript:     'return args.characteristic !== "fel"',
+                    activateScript: 'return args.characteristic === "fel"',
+                },
+            }],
+        },
+    }]);
+}
+
+const FESTERING_WOUND = "Compendium.wfrp4e-core.items.Item.kKccDTGzWzSXCBOb";
+
+/** Anyone missing Wounds tests Endurance, as against the Infected trait, or gets a Festering Wound. */
+async function _testFesteringWound(actor, name) {
+    const wounds = actor?.system?.status?.wounds;
+    if (!wounds || wounds.value >= wounds.max) return;
+    const test = await actor.setupSkill("Endurance", { appendTitle: " - Festering Wound", skipTargets: true, fields: { difficulty: "easy" } });
+    if (!test) return;
+    await test.roll();
+    if (isSuccess(Number(test.result?.SL ?? 0))) return;
+    const disease = await fromUuid(FESTERING_WOUND);
+    if (disease) await actor.createEmbeddedDocuments("Item", [disease.toObject()]);
+    await ChatMessage.create({
+        content: `<div class="pursuit-card pursuit-notification"><p>Fish guts get into <strong>${name}</strong>'s wounds: they contract a Festering Wound!</p></div>`,
+    });
+}
+
 export const OBSTACLE_TABLE = [
     {
         name: "Large Log",
@@ -86,8 +128,15 @@ export const OBSTACLE_TABLE = [
         navigateDifficulty: "average",
         navigateDifficultyUnperceived: "hard",
         consequencesText: "The participant showers themselves in filthy water. They suffer from −2 SL to all Fellowship based Tests until they can get themselves clean.",
-        automaticConsequences: false,
-        consequences: {},
+        automaticConsequences: true,
+        consequences: {
+            "Athletics": async (uuid, _sl, _entry, name) => {
+                await _makeFilthy(await fromUuid(uuid));
+                await ChatMessage.create({
+                    content: `<div class="pursuit-card pursuit-notification"><p><strong>${name}</strong> is showered in filthy water and suffers −2 SL to all Fellowship Tests until clean.</p></div>`,
+                });
+            },
+        },
         blocksProgress: false,
     },
     {
@@ -236,15 +285,17 @@ export const OBSTACLE_TABLE = [
         navigateSkill: "Athletics",
         navigateDifficulty: "hard",
         navigateDifficultyUnperceived: null,
-        consequencesText: "The participant tumbles over on the slippery guts. They gain the Prone Condition and suffer from −2 SL to all Fellowship based Tests until they can get themselves clean.",
+        consequencesText: "The participant tumbles over on the slippery guts. They gain the Prone Condition and suffer from −2 SL to all Fellowship based Tests until they can get themselves clean. If they have untreated wounds, they must make an Easy (+40) Endurance Test or contract a Festering Wound.",
         automaticConsequences: true,
         consequences: {
             "Athletics": async (uuid, _sl, _entry, name) => {
                 const actor = await fromUuid(uuid);
                 await actor?.addCondition?.("prone");
+                await _makeFilthy(actor);
                 await ChatMessage.create({
                     content: `<div class="pursuit-card pursuit-notification"><p><strong>${name}</strong> tumbles on the fish guts! Prone, and suffers −2 SL to all Fellowship Tests until clean.</p></div>`,
                 });
+                await _testFesteringWound(actor, name);
             },
         },
         blocksProgress: false,
@@ -284,8 +335,10 @@ export const OBSTACLE_TABLE = [
             "Athletics": async (uuid, _sl, _entry, name) => {
                 const actor = await fromUuid(uuid);
                 await actor?.addCondition?.("prone");
+                const yards  = await rollDice("1d10");
+                const damage = await rollDice("1d10") + yards * 3;
                 await ChatMessage.create({
-                    content: `<div class="pursuit-card pursuit-notification"><p><strong>${name}</strong> trips over the ladder! GM: roll Hard (−20) Athletics for the labourer — on failure, they fall 1D10 yards.</p></div>`,
+                    content: `<div class="pursuit-card pursuit-notification"><p><strong>${name}</strong> trips over the ladder! GM: roll Hard (−20) Athletics for the labourer — on failure, they fall ${yards} yard(s) and take ${damage} Damage, before their Toughness Bonus.</p></div>`,
                 });
             },
         },

@@ -23,6 +23,7 @@ import { OBSTACLE_TABLE_META as OBSTACLE_TABLE } from "./obstacle-table-meta.mjs
 //   0 = Large Log                  — auto-perceived, average (+20) Athletics, blocksProgress=false; prone consequence
 //   1 = Haystack                   — auto-perceived, hard (−20) Climb, blocksProgress=false; entangled consequence
 //   2 = Filthy Puddle              — average (+20) Perception test, average (+20) Athletics nav, blocksProgress=false
+//   9 = Slick of Fish Guts         — auto-perceived, hard (−20) Athletics, blocksProgress=false; prone + filthy + Endurance if wounded
 //  12 = Unattended Cart            — auto-perceived, average (+20) Climb, blocksProgress=true
 //  14 = Scattered Mound of Cabbages — auto-perceived, hard (−20) Athletics, blocksProgress=false; prone + fall damage
 
@@ -306,6 +307,62 @@ test.describe("complex pursuit: obstacles", () => {
 
         // blocksProgress=false → guard navigated → obstacle pruned.
         await waitForNoObstacleInDiagram(fw)
+    })
+
+    /** Guard 1 crosses the obstacle and fails the Athletics test to navigate it. */
+    async function failObstacle(fw, guard, difficulty) {
+        await fw.queueDiceOverride(100, 1, rollForSL(guard.skill + guard.moveModifier, 4))
+        await fw.queueDiceOverride(100, 1, rollForSL(guard.skill + difficulty, -1))
+        await clickRollSkill(fw, guard.tokenUuid)
+        await fw.submitDialog()   // movement dialog
+        await fw.submitDialog()   // navigation dialog
+        await acceptNavigation(fw)
+    }
+
+    test("Filthy Puddle: −2 SL to Fellowship Tests only, until the effect is removed", async ({ fw }) => {
+        const { guard } = await setupPursuit(fw)
+        await createObstacle(fw, 2, -4)
+        const percep = await getTokenData(fw, "Guard 1", "Perception")
+        await rollPerception(fw, guard, percep.skill + 20, 0)
+        await fw.waitForSelector(`.pursuit-card.pursuit-round [data-action="rollSkill"][data-token-uuid="${guard.tokenUuid}"]`)
+        await failObstacle(fw, guard, 20)
+        await fw.waitFor(() => game.actors.getName("Guard 1").effects.getName("Filthy") ? true : null, WAIT_TIMEOUT)
+
+        const slBonus = async characteristic => {
+            await fw.executeInFoundry(key => {
+                game.actors.getName("Guard 1").setupCharacteristic(key, { skipTargets: true }).then(t => { globalThis.filthyTest = t })
+                return true
+            }, characteristic)
+            await fw.submitDialog()
+            return fw.waitFor(() => {
+                const test = globalThis.filthyTest
+                if (!test) return null
+                delete globalThis.filthyTest
+                return { value: test.preData.slBonus }
+            }, WAIT_TIMEOUT)
+        }
+        expect(await slBonus("fel")).toEqual({ value: -2 })
+        expect(await slBonus("ag")).toEqual({ value: 0 })
+
+        await fw.executeInFoundry(() => game.actors.getName("Guard 1").effects.getName("Filthy").delete().then(() => true))
+        expect(await slBonus("fel")).toEqual({ value: 0 })
+    })
+
+    test("Slick of Fish Guts: a wounded guard who fails Endurance gets a Festering Wound", async ({ fw }) => {
+        const { guard } = await setupPursuit(fw)
+        await fw.executeInFoundry(async () => {
+            const actor = game.actors.getName("Guard 1")
+            await actor.update({ "system.status.wounds.value": actor.system.status.wounds.max - 1 })
+        })
+        await createObstacle(fw, 9, -4)
+        await failObstacle(fw, guard, -20)
+        await fw.queueDiceOverride(100, 1, 99)
+        await fw.submitDialog()   // Endurance dialog
+
+        await fw.waitFor(() => {
+            const actor = game.actors.getName("Guard 1")
+            return actor.itemTypes.disease.some(i => i.name === "Festering Wound") && actor.effects.getName("Filthy") ? true : null
+        }, WAIT_TIMEOUT)
     })
 
     test("GM creates custom obstacle: node appears in position diagram", async ({ fw }) => {
