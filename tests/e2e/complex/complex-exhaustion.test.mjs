@@ -1,8 +1,8 @@
-import { test } from "../fw.mjs"
+import { expect, test } from "../fw.mjs"
 import { WAIT_TIMEOUT } from "../timeouts.mjs"
 import {
     getComplexTokenData, joinPursuit, rollForSL, rollInitiativeOrdered,
-    removeActorCondition, setEscapeDistance, rollNextActive, selectTestType,
+    removeActorCondition, setEscapeDistance, rollNextActive, selectTestType, clickSkip,
 } from "../helpers.mjs"
 
 // Tests that the Exhaustion system triggers at the correct actionsTaken threshold
@@ -163,4 +163,44 @@ test.describe("complex pursuit: exhaustion thresholds", () => {
             return msgs.some(m => m.textContent.includes("draft animals")) ? true : null
         }, WAIT_TIMEOUT)
     })
+
+    for (const action of ["Skip", "Stand Up"]) {
+        test(`${action} on turn 10 still triggers the Endurance test`, async ({ fw }) => {
+            await fw.sendChatCommand("/pursuit complex")
+            await fw.waitForTextInLastChatMessage("Complex Pursuit")
+            await joinPursuit(fw, ["Quarry 1"], "Quarry")
+            await joinPursuit(fw, ["Guard 1"], "Pursuers")
+            const quarry = await getComplexTokenData(fw, "Quarry 1")
+            const guard  = await getComplexTokenData(fw, "Guard 1")
+            await fw.writeInLastChatMessageContaining(".pursuit-card", ".start-distance-input", "4")
+            await rollInitiativeOrdered(fw, [quarry, guard])
+            if (action === "Stand Up") {
+                await fw.executeInFoundry(() => game.actors.getName("Quarry 1").addCondition("prone"))
+            }
+            await fw.clickInLastChatMessage('[data-action="start"]')
+            await fw.waitForTextInLastChatMessageContaining(".pursuit-card.pursuit-round", "Round 1")
+
+            await fw.executeInFoundry(async () => {
+                const message = game.messages.contents.findLast(m => m.flags["wfrp4e-pursuits"]?.state === "active")
+                const tired = list => list.map(p => ({ ...p, actionsTaken: 9 }))
+                const { quarry, pursuers } = message.flags["wfrp4e-pursuits"]
+                await message.update({
+                    "flags.wfrp4e-pursuits.quarry":   tired(quarry),
+                    "flags.wfrp4e-pursuits.pursuers": tired(pursuers),
+                })
+            })
+
+            await fw.queueDiceOverride(100, 1, 99)
+            if (action === "Skip") await clickSkip(fw, quarry.tokenUuid)
+            else await fw.clickInLastChatMessageContaining(".pursuit-card.pursuit-round", '[data-action="removeCondition"]')
+            await fw.submitDialog()
+
+            await fw.waitFor(() =>
+                game.actors.getName("Quarry 1").hasCondition("fatigued") ? true : null, WAIT_TIMEOUT)
+            // Toughness 20, Very Easy (+60)
+            const target = await fw.executeInFoundry(() =>
+                game.messages.contents.findLast(m => m.type === "test").system.test.target)
+            expect(target).toBe(80)
+        })
+    }
 })

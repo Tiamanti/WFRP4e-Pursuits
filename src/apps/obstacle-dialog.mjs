@@ -39,16 +39,16 @@ class ObstacleDialog extends HandlebarsApplicationMixin(ApplicationV2) {
         },
     };
 
-    constructor(maxQuarryPosition, options) {
+    constructor({ isDropped = false, ...options }) {
         super(options);
-        this._maxQuarryPosition = maxQuarryPosition;
+        this._isDropped = isDropped;
         this._resolve = options.resolve ?? null;
     }
 
     async _prepareContext(options) {
         const context = await super._prepareContext(options);
         context.obstacles      = OBSTACLE_TABLE;
-        context.maxQuarryPosition = this._maxQuarryPosition;
+        context.isDropped      = this._isDropped;
         context.difficulties   = DIFFICULTIES.map(d => ({ key: d.key, label: game.i18n.localize(d.labelKey) }));
         context.navigateSkills = NAVIGATE_SKILLS;
         return context;
@@ -163,9 +163,10 @@ class ObstacleDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     }
 }
 
-export function openObstacleDialog(maxQuarryPosition) {
+/** @param {boolean} [isDropped] - the obstacle goes right behind the quarry, so do not ask for a distance */
+export function openObstacleDialog({ isDropped = false } = {}) {
     return new Promise((resolve) => {
-        const dialog = new ObstacleDialog(maxQuarryPosition, { resolve });
+        const dialog = new ObstacleDialog({ isDropped, resolve });
         dialog.render(true);
     });
 }

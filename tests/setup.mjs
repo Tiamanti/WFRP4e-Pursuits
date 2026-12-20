@@ -31,3 +31,13 @@ globalThis.ChatMessage = { create: vi.fn().mockResolvedValue(undefined) };
 globalThis.fromUuid    = vi.fn(async (uuid) => null);
 globalThis.ui          = { notifications: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } };
 globalThis.CONFIG      = { Combat: { initiative: { formula: "1d10 + @i" } } };
+
+// Every die shows its average, rounded down: "2d10 + 20" totals 30.
+globalThis.Roll = class {
+    constructor(formula) { this.formula = formula; }
+    async evaluate() {
+        const [, count, faces, bonus] = this.formula.match(/^(\d+)d(\d+)(?: \+ (\d+))?$/).map(Number);
+        return { total: count * Math.floor(faces / 2) + (bonus || 0) };
+    }
+};
+globalThis.foundry.utils = { randomID: () => Math.random().toString(36).slice(2) };

@@ -14,6 +14,43 @@ describe("_buildPositionDiagram", () => {
         expect(_buildPositionDiagram([], [], [], 7, null)).toBeNull();
     });
 
+    describe("obstacles", () => {
+        const obstacle = (id, position, navigatedBy = []) => ({ id, name: id, position, navigatedBy });
+        const order = (quarry, pursuers, obstacles) =>
+            _buildPositionDiagram(quarry, pursuers, [], 7, null, obstacles).nodes.map(n => n.name);
+
+        it("draws a pursuer who fell right after the obstacle behind it", () => {
+            const q1 = mkP("q1", { position: 2 });
+            const p1 = mkP("p1", { position: 1 });
+            expect(order([q1], [p1], [obstacle("log", 1, ["q1", "p1"])])).toEqual(["log", "p1", "q1"]);
+        });
+
+        it("draws a pursuer who was stopped by the obstacle in front of it", () => {
+            const q1 = mkP("q1", { position: 2 });
+            const p1 = mkP("p1", { position: 1 });
+            expect(order([q1], [p1], [obstacle("gate", 1, ["q1"])])).toEqual(["p1", "gate", "q1"]);
+        });
+
+        it("separates those who passed it from those who did not at the same position", () => {
+            const q1 = mkP("q1", { position: 3 });
+            const ps = [mkP("fell", { position: 1 }), mkP("stopped", { position: 1 })];
+            expect(order([q1], ps, [obstacle("log", 1, ["q1", "fell"])])).toEqual(["stopped", "log", "fell", "q1"]);
+        });
+
+        it("draws a fallen pursuer past an obstacle the quarry dropped at their feet", () => {
+            const q1 = mkP("q1", { position: 2 });
+            const ps = [mkP("fell", { position: 1 }), mkP("behind", { position: 0 })];
+            expect(order([q1], ps, [obstacle("log", 2, ["q1", "fell"])])).toEqual(["behind", "log", "fell", "q1"]);
+        });
+
+        it("orders several obstacles at one position by who passed them", () => {
+            const q1 = mkP("q1", { position: 2 });
+            const p1 = mkP("p1", { position: 1 });
+            const obstacles = [obstacle("mound", 1, ["q1"]), obstacle("cart", 1, ["q1", "p1"])];
+            expect(order([q1], [p1], obstacles)).toEqual(["cart", "p1", "mound", "q1"]);
+        });
+    });
+
     it("sorts nodes by position ascending (pursuers left → quarry right)", () => {
         const quarry   = [mkP("q1", { position: 5 })];
         const pursuers = [mkP("p1", { position: 1 }), mkP("p2", { position: 3 })];

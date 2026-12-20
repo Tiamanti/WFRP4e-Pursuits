@@ -91,16 +91,16 @@ describe("OBSTACLE_TABLE consequence functions", () => {
     });
 
     describe("Haystack", () => {
-        it("adds entangled condition on failed Climb", async () => {
+        it("adds entangled condition on failed navigation", async () => {
             const entry = obstacleByName("Haystack");
-            await entry.consequences["Climb"]("Actor.test", -1, entry, "Hero");
+            await entry.consequences["Athletics"]("Actor.test", -1, entry, "Hero");
             expect(actor.addCondition).toHaveBeenCalledWith("entangled");
         });
 
-        it("returns participantFields.entangledThreshold equal to entry.entangleThreshold", async () => {
+        it("rolls 2d10 + 20 for the Strength of the hay", async () => {
             const entry = obstacleByName("Haystack");
-            const result = await entry.consequences["Climb"]("Actor.test", -1, entry, "Hero");
-            expect(result?.participantFields?.entangledThreshold).toBe(entry.entangleThreshold);
+            const result = await entry.consequences["Athletics"]("Actor.test", -1, entry, "Hero");
+            expect(result.participantFields).toEqual({ entangledThreshold: 30, quicksandRounds: null });
         });
     });
 
@@ -122,22 +122,22 @@ describe("OBSTACLE_TABLE consequence functions", () => {
     });
 
     describe("Closed Gate", () => {
-        it("does not apply fall damage when navSl = -2 (not an impressive failure)", async () => {
+        it("does not apply fall damage when navSl = -3 (not an impressive failure)", async () => {
             const entry = obstacleByName("Closed Gate");
-            await entry.consequences["Climb"]("Actor.test", -2, entry, "Hero");
+            await entry.consequences["Athletics"]("Actor.test", -3, entry, "Hero");
             expect(actor.applyBasicDamage).not.toHaveBeenCalled();
             expect(ChatMessage.create).not.toHaveBeenCalled();
         });
 
         it("does not apply fall damage when navSl = 0", async () => {
             const entry = obstacleByName("Closed Gate");
-            await entry.consequences["Climb"]("Actor.test", 0, entry, "Hero");
+            await entry.consequences["Athletics"]("Actor.test", 0, entry, "Hero");
             expect(actor.applyBasicDamage).not.toHaveBeenCalled();
         });
 
-        it("applies a 2-yard fall when navSl = -3 (impressive failure boundary)", async () => {
+        it("applies a 2-yard fall when navSl = -4 (impressive failure boundary)", async () => {
             const entry = obstacleByName("Closed Gate");
-            await entry.consequences["Climb"]("Actor.test", -3, entry, "Hero");
+            await entry.consequences["Athletics"]("Actor.test", -4, entry, "Hero");
             expect(actor.applyBasicDamage).toHaveBeenCalledOnce();
             const { content } = ChatMessage.create.mock.calls[0][0];
             expect(content).toContain("falls 2 yard");
@@ -146,7 +146,7 @@ describe("OBSTACLE_TABLE consequence functions", () => {
 
         it("applies a 2-yard fall when navSl = -5", async () => {
             const entry = obstacleByName("Closed Gate");
-            await entry.consequences["Climb"]("Actor.test", -5, entry, "Hero");
+            await entry.consequences["Athletics"]("Actor.test", -5, entry, "Hero");
             expect(actor.applyBasicDamage).toHaveBeenCalledOnce();
         });
     });
@@ -253,9 +253,19 @@ describe("OBSTACLE_TABLE consequence functions", () => {
                 result: { SL: "-1" },
             });
             const entry = obstacleByName("Unattended Cart Full of Cabbages");
-            await entry.consequences["Climb"]("Actor.test", -1, entry, "Hero");
+            await entry.consequences["Athletics"]("Actor.test", -1, entry, "Hero");
             expect(actor.addCondition).toHaveBeenCalledWith("surprised");
             expect(ChatMessage.create).toHaveBeenCalledOnce();
+        });
+
+        it("adds surprised on a marginal failure (SL = -0)", async () => {
+            actor.setupCharacteristic = vi.fn().mockResolvedValue({
+                roll:   vi.fn().mockResolvedValue(undefined),
+                result: { SL: "-0" },
+            });
+            const entry = obstacleByName("Unattended Cart Full of Cabbages");
+            await entry.consequences["Athletics"]("Actor.test", -1, entry, "Hero");
+            expect(actor.addCondition).toHaveBeenCalledWith("surprised");
         });
 
         it("does not add surprised when Initiative roll passes (SL = 0)", async () => {
@@ -264,7 +274,7 @@ describe("OBSTACLE_TABLE consequence functions", () => {
                 result: { SL: "0" },
             });
             const entry = obstacleByName("Unattended Cart Full of Cabbages");
-            await entry.consequences["Climb"]("Actor.test", -1, entry, "Hero");
+            await entry.consequences["Athletics"]("Actor.test", -1, entry, "Hero");
             expect(actor.addCondition).not.toHaveBeenCalled();
             expect(ChatMessage.create).not.toHaveBeenCalled();
         });
@@ -275,7 +285,7 @@ describe("OBSTACLE_TABLE consequence functions", () => {
                 result: { SL: "1" },
             });
             const entry = obstacleByName("Unattended Cart Full of Cabbages");
-            await entry.consequences["Climb"]("Actor.test", -1, entry, "Hero");
+            await entry.consequences["Athletics"]("Actor.test", -1, entry, "Hero");
             expect(actor.setupCharacteristic).toHaveBeenCalledWith(
                 "i",
                 expect.objectContaining({ fields: { difficulty: "average" } })
@@ -313,6 +323,19 @@ describe("OBSTACLE_TABLE consequence functions", () => {
             expect(opts.damageType).toBe(game.wfrp4e.config.DAMAGE_TYPE.IGNORE_AP);
             expect(opts.minimumOne).toBe(false);
             expect(opts.suppressMsg).toBe(true);
+        });
+
+        it("knocks prone only when more Wounds are suffered than the Toughness Bonus", async () => {
+            const entry = obstacleByName("Rotten Floorboards");
+            // 9 + d10 damage less TB 2 leaves at least 8 Wounds.
+            await entry.consequences["Athletics"]("Actor.test", -1, entry, "Hero");
+            expect(actor.addCondition).toHaveBeenCalledWith("prone");
+
+            // At most 19 damage less TB 10 leaves 9 Wounds.
+            const tough = makeActor(10);
+            fromUuid.mockImplementation(async () => tough);
+            await entry.consequences["Athletics"]("Actor.test", -1, entry, "Hero");
+            expect(tough.addCondition).not.toHaveBeenCalled();
         });
 
         it("chat message shows correct yards and formula components", async () => {
@@ -365,7 +388,7 @@ describe("applyComplexAction — obstacle consequence dispatch", () => {
         };
     }
 
-    it("Haystack: failed Climb consequence fires and entangledThreshold is merged into participant", async () => {
+    it("Haystack: failed navigation consequence fires and entangledThreshold is merged into participant", async () => {
         actorStub.setupSkill = vi.fn().mockResolvedValue({
             roll:   vi.fn().mockResolvedValue(undefined),
             result: { SL: "-1" },
@@ -385,8 +408,172 @@ describe("applyComplexAction — obstacle consequence dispatch", () => {
         // entangledThreshold propagated into pursuer participant flags.
         const payload = captureUpdatePayload();
         const p1 = payload["flags.wfrp4e-pursuits.pursuers"].find(p => p.tokenUuid === "p1");
-        const haystackEntry = obstacleByName("Haystack");
-        expect(p1.entangledThreshold).toBe(haystackEntry.entangleThreshold);
+        expect(p1.entangledThreshold).toBe(30);
+    });
+
+    const failNavigation = () => {
+        actorStub.setupSkill = vi.fn().mockResolvedValue({ roll: vi.fn(), result: { SL: "-1" } });
+    };
+    const actAs = async (skill, obstacles) => {
+        const p1   = { ...mkP("p1", { initiative: 20, position: 0, joinOrder: 2, actorUuid: "Actor.p1" }), skill };
+        const data = baseData({
+            quarry:   [mkP("q1", { initiative: 5, position: 10, joinOrder: 1 })],
+            pursuers: [p1],
+            obstacles,
+        });
+        await applyComplexAction(message, data, "p1", { sl: 4, messageId: "roll-001" });
+        const payload = captureUpdatePayload();
+        return {
+            pursuer:   payload["flags.wfrp4e-pursuits.pursuers"][0],
+            obstacles: payload["flags.wfrp4e-pursuits.obstacles"],
+        };
+    };
+
+    it.each([["Athletics", "Climb"], ["Ride", "Ride"], ["Drive", "Drive"]])(
+        "a pursuer using %s tests %s at a Closed Gate", async (skill, tested) => {
+            failNavigation();
+            await actAs(skill, [liveObs("Closed Gate")]);
+            expect(actorStub.setupSkill).toHaveBeenCalledWith(tested, expect.objectContaining({ fields: { difficulty: "hard" } }));
+        });
+
+    it("riders use the skill the GM chose for a custom obstacle", async () => {
+        failNavigation();
+        await actAs("Ride", [liveObs("Closed Gate", { name: "River", navigateSkill: "Swim" })]);
+        expect(actorStub.setupSkill).toHaveBeenCalledWith("Swim", expect.anything());
+    });
+
+    it("a cart full of cabbages blocks the way and becomes a cart and a mound", async () => {
+        failNavigation();
+        actorStub.setupCharacteristic = vi.fn().mockResolvedValue({ roll: vi.fn(), result: { SL: "1" } });
+        const { pursuer, obstacles } = await actAs("Athletics", [liveObs("Unattended Cart Full of Cabbages")]);
+        expect(pursuer.position).toBe(1);
+        expect(obstacles.map(o => o.name)).toEqual(["Unattended Cart", "Scattered Mound of Cabbages"]);
+        for (const o of obstacles) expect(o).toMatchObject({ position: 1, navigatedBy: ["q1"], perceivedBy: ["p1"] });
+    });
+
+    it("a bucket of fish guts leaves a slick for whoever comes next", async () => {
+        failNavigation();
+        const p1 = mkP("p1", { initiative: 20, position: 0, joinOrder: 2, actorUuid: "Actor.p1" });
+        const p2 = mkP("p2", { initiative: 1,  position: 0, joinOrder: 3, actorUuid: "Actor.p2" });
+        await applyComplexAction(message, baseData({
+            quarry:    [mkP("q1", { initiative: 5, position: 10, joinOrder: 1 })],
+            pursuers:  [p1, p2],
+            obstacles: [liveObs("Bucket Full of Fish Guts")],
+        }), "p1", { sl: 4, messageId: "roll-001" });
+        const [slick, ...others] = captureUpdatePayload()["flags.wfrp4e-pursuits.obstacles"];
+        expect(others).toEqual([]);
+        expect(slick).toMatchObject({ name: "Slick of Fish Guts", navigatedBy: ["q1", "p1"], perceivedBy: ["p2"] });
+    });
+
+    it("a blocking obstacle shields the ones behind it, whatever order they were placed in", async () => {
+        failNavigation();
+        const { pursuer } = await actAs("Athletics", [
+            liveObs("Large Log",   { id: "far",  position: 1.5 }),
+            liveObs("Closed Gate", { id: "near", position: 1 }),
+        ]);
+        expect(pursuer.position).toBe(1);
+        expect(actorStub.setupSkill).toHaveBeenCalledOnce();
+    });
+
+    describe("rerolling movement after being stopped by an obstacle", () => {
+        // p1 (Move 5) started at 0 and rolled SL 4 for 3 yards, but a Closed Gate at 1 stopped them.
+        const rerollAfterBlock = async sl => {
+            failNavigation();
+            const gate = liveObs("Closed Gate");
+            const quarry = [mkP("q1", { initiative: 5, position: 10, joinOrder: 1 })];
+            await applyComplexAction(message, baseData({
+                quarry, pursuers: [mkP("p1", { initiative: 20, position: 0, joinOrder: 2, actorUuid: "Actor.p1" })], obstacles: [gate],
+            }), "p1", { sl: 4, messageId: "roll-001" });
+            const first = captureUpdatePayload();
+            actorStub.setupSkill.mockClear();
+            await applyComplexAction(message, baseData({
+                quarry,
+                pursuers:  first["flags.wfrp4e-pursuits.pursuers"],
+                obstacles: first["flags.wfrp4e-pursuits.obstacles"],
+            }), "p1", { sl, messageId: "roll-002", isReroll: true });
+            return captureUpdatePayload()["flags.wfrp4e-pursuits.pursuers"][0].position;
+        };
+
+        it("keeps them at the obstacle, without another attempt at it, when they still reach it", async () => {
+            expect(await rerollAfterBlock(0)).toBe(1);
+            expect(actorStub.setupSkill).not.toHaveBeenCalled();
+        });
+
+        it("moves them back to where they started when they no longer move", async () => {
+            expect(await rerollAfterBlock(-3)).toBe(0);
+        });
+    });
+
+    describe("a pursuer who reaches the quarry but fails at an obstacle on the way", () => {
+        // q1 is at 3, just past an obstacle at 1. p1 (Move 5) rolls SL 4 for 3 yards.
+        const chase = async (name, { sl = "-1", skill = "Athletics", ...overrides } = {}) => {
+            const conditions = new Set();
+            actorStub.addCondition = vi.fn(async c => { conditions.add(c); });
+            actorStub.hasCondition = c => conditions.has(c);
+            actorStub.setupSkill   = vi.fn().mockResolvedValue({ roll: vi.fn(), result: { SL: sl } });
+            await applyComplexAction(message, baseData({
+                quarry:    [mkP("q1", { initiative: 5, position: 3, joinOrder: 1 })],
+                pursuers:  [{ ...mkP("p1", { initiative: 20, position: 0, joinOrder: 2, actorUuid: "Actor.p1" }), skill }],
+                obstacles: [liveObs(name)],
+                ...overrides,
+            }), "p1", { sl: 4, messageId: "roll-001" });
+            const payload = captureUpdatePayload();
+            return {
+                state:    payload["flags.wfrp4e-pursuits.state"],
+                position: payload["flags.wfrp4e-pursuits.pursuers"][0].position,
+                distance: payload["flags.wfrp4e-pursuits.distance"],
+                quarry:   payload["flags.wfrp4e-pursuits.quarry"].map(q => q.tokenUuid),
+                payload,
+            };
+        };
+
+        it.each([["Prone", "Large Log"], ["Entangled", "Haystack"]])("does not catch them while %s", async (_condition, name) => {
+            expect(await chase(name)).toMatchObject({ state: undefined, position: 2, distance: 1, quarry: ["q1"] });
+        });
+
+        it("catches them after a success", async () => {
+            expect(await chase("Large Log", { sl: "1" })).toMatchObject({ state: "complete", position: 3 });
+        });
+
+        it("catches them after a failure that leaves them standing", async () => {
+            expect(await chase("Filthy Puddle")).toMatchObject({ state: "complete", position: 3 });
+        });
+
+        it("does not run past a quarry further back either", async () => {
+            const quarry = [
+                mkP("q1", { initiative: 5, position: 3, joinOrder: 1 }),
+                mkP("q2", { initiative: 4, position: 2, joinOrder: 3 }),
+            ];
+            const { position, payload } = await chase("Large Log", { quarry });
+            expect(position).toBe(1);
+            expect(payload["flags.wfrp4e-pursuits.caughtPending"]).toEqual([]);
+        });
+
+        it("still runs past a quarry they chose to ignore", async () => {
+            const ignoredPairs = [{ quarryTokenUuid: "q1", pursuerTokenUuid: "p1" }];
+            const quarry = [
+                mkP("q1", { initiative: 5, position: 2, joinOrder: 1 }),
+                mkP("q2", { initiative: 4, position: 9, joinOrder: 3 }),
+            ];
+            expect((await chase("Large Log", { quarry, ignoredPairs })).position).toBe(3);
+        });
+
+        it("cannot catch them by rerolling the movement either", async () => {
+            const { payload } = await chase("Large Log");
+            await applyComplexAction(message, baseData({
+                quarry:    payload["flags.wfrp4e-pursuits.quarry"],
+                pursuers:  payload["flags.wfrp4e-pursuits.pursuers"],
+                obstacles: payload["flags.wfrp4e-pursuits.obstacles"],
+            }), "p1", { sl: 5, messageId: "roll-002", isReroll: true });
+            expect(captureUpdatePayload()["flags.wfrp4e-pursuits.pursuers"][0].position).toBe(2);
+        });
+    });
+
+    it("quicksand starts at Strength d10 + 20 and counts rounds", async () => {
+        failNavigation();
+        const { pursuer } = await actAs("Athletics", [liveObs("Quicksand")]);
+        expect(pursuer).toMatchObject({ entangledThreshold: 25, quicksandRounds: 0 });
+        expect(actorStub.addCondition).toHaveBeenCalledWith("entangled");
     });
 
     it("Closed Gate: navSl = -2 does not trigger fall damage", async () => {
@@ -406,10 +593,10 @@ describe("applyComplexAction — obstacle consequence dispatch", () => {
         expect(actorStub.applyBasicDamage).not.toHaveBeenCalled();
     });
 
-    it("Closed Gate: impressive failure (navSl = -3) triggers a 2-yard fall", async () => {
+    it("Closed Gate: impressive failure (navSl = -4) triggers a 2-yard fall", async () => {
         actorStub.setupSkill = vi.fn().mockResolvedValue({
             roll:   vi.fn().mockResolvedValue(undefined),
-            result: { SL: "-3" },
+            result: { SL: "-4" },
         });
 
         const data = baseData({

@@ -159,7 +159,7 @@ test.describe("complex pursuit: prone and condition handling", () => {
         )
 
         // Queue d100 for the Strength test (SL=0 → borderline pass) then submit the dialog.
-        await fw.queueDiceOverride(100, 1, rollForSL(quarry.characteristics.s, 0))
+        await fw.queueDiceOverride(100, 1, rollForSL(quarry.characteristics.s.value, 0))
         await fw.clickInLastChatMessageContaining(
             ".pursuit-card.pursuit-round",
             `[data-action="rollStrengthEscape"][data-token-uuid="${quarry.tokenUuid}"]`

@@ -1,5 +1,6 @@
 import { onRenderHTML as simpleOnRenderHTML } from "./chat/pursuit-message-simple.mjs";
 import { onRenderHTML as complexOnRenderHTML, onTestRolled, dispatchReroll, REROLL_SOCKET } from "./chat/pursuit-message-complex.mjs";
+import { CONDITION_QUERY, onConditionQuery } from "./chat/pursuit-shared.mjs";
 import { handlePursuitCommand } from "./commands/pursuit-command.mjs";
 
 Hooks.once("setup", () => {
@@ -37,9 +38,13 @@ Hooks.on("getSceneControlButtons", (controls) => {
     };
 });
 
+CONFIG.queries[CONDITION_QUERY] = onConditionQuery;
+
 Hooks.once("ready", () => {
     if (!game.user.isGM) return;
     game.socket.on(REROLL_SOCKET, async (msg) => {
+        // With several GMs online, only one may apply it.
+        if (game.users.activeGM !== game.user) return;
         if (msg?.action === "reroll") {
             await dispatchReroll(msg);
         } else if (msg?.action === "deleteMessages") {
@@ -54,7 +59,7 @@ Hooks.on("renderChatMessageHTML", (message, html) => {
         html.querySelectorAll(".gm-only").forEach(el => el.remove());
     }
     const flags = message.flags["wfrp4e-pursuits"];
-    const pursuitType = flags.pursuitType ?? (flags.type === "catch" ? "complex" : null);
+    const pursuitType = flags.pursuitType ?? (["catch", "fall"].includes(flags.type) ? "complex" : null);
     if (pursuitType === "simple")       simpleOnRenderHTML(message, html);
     else if (pursuitType === "complex") complexOnRenderHTML(message, html);
 });

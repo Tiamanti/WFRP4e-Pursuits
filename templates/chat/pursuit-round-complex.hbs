@@ -47,11 +47,9 @@
 
     {{#each combined}}{{#if isActiveTurn}}{{#unless skipsRoll}}
     <footer class="pursuit-footer">
-        {{#if @root.isGM}}
         <button type="button" class="pursuit-roll-btn gm-only" data-action="createObstacle" data-token-uuid="{{tokenUuid}}">
             {{localize "PURSUITS.CreateObstacle"}}
         </button>
-        {{/if}}
         {{#if isProne}}
         <button type="button" class="pursuit-roll-btn pursuit-condition-btn" data-action="removeCondition" data-condition="prone" data-actor-uuid="{{actorUuid}}" data-token-uuid="{{tokenUuid}}">
             {{localize "PURSUITS.StandUp"}}
@@ -61,13 +59,23 @@
             {{localize "PURSUITS.Untangle"}}
         </button>
         {{else if isPerceptionPending}}
-        <button type="button" class="pursuit-roll-btn" data-action="rollPerception" data-actor-uuid="{{actorUuid}}" data-token-uuid="{{tokenUuid}}">
-            {{localize "PURSUITS.RollPerception"}}
+        <button type="button" class="pursuit-roll-btn" data-action="rollPerception" data-actor-uuid="{{actorUuid}}" data-token-uuid="{{tokenUuid}}" data-tooltip aria-label="{{localize "PURSUITS.RollPerception"}}">
+            <i class="fa-solid fa-dice-d20" inert></i> {{localize "PURSUITS.Perception"}}
         </button>
         {{else}}
-        <button type="button" class="pursuit-roll-btn" data-action="rollSkill" data-actor-uuid="{{actorUuid}}" data-token-uuid="{{tokenUuid}}">
-            {{localize "PURSUITS.Roll"}}
+        {{#if canDropObstacle}}
+        <button type="button" class="pursuit-roll-btn" data-action="dropObstacle" data-actor-uuid="{{actorUuid}}" data-token-uuid="{{tokenUuid}}" data-tooltip="{{localize "PURSUITS.DropObstacleHint"}}">
+            {{localize "PURSUITS.DropObstacle"}}
         </button>
+        {{/if}}
+        <div class="pursuit-roll-group">
+            <button type="button" class="pursuit-roll-btn" data-action="rollSkill" data-actor-uuid="{{actorUuid}}" data-token-uuid="{{tokenUuid}}" data-tooltip aria-label="{{localize "PURSUITS.Roll"}}">
+                <i class="fa-solid fa-dice-d20" inert></i>
+            </button>
+            <button type="button" class="pursuit-roll-btn" data-action="skipRoll" data-actor-uuid="{{actorUuid}}" data-token-uuid="{{tokenUuid}}">
+                {{localize "PURSUITS.Skip"}}
+            </button>
+        </div>
         {{/if}}
     </footer>
     {{/unless}}{{/if}}{{/each}}

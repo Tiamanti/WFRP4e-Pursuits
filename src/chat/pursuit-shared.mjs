@@ -17,6 +17,51 @@ export function deleteMessages(ids) {
     }
 }
 
+/** A failed test can have SL "-0", and -0 >= 0 is true in JS. */
+export function isSuccess(sl) {
+    return sl > 0 || Object.is(sl, 0);
+}
+
+/**
+ * Pursuit skills are plain "Ride" or "Drive", while characters have specialisations such as "Ride (Horse)".
+ * @returns {string} name of the actor's best matching skill
+ */
+export function findSkillName(actor, skill) {
+    const matches = (actor.itemTypes?.skill ?? []).filter(i => i.name === skill || i.name.startsWith(`${skill} (`));
+    const total   = i => i.system.total.value;
+    return matches.reduce((best, i) => !best || total(i) > total(best) ? i : best, null)?.name ?? skill;
+}
+
+/** @returns {Actor|null} the actor this one is riding */
+export function getMount(actor) {
+    if (!actor?.system?.isMounted) return null;
+    const mount = actor.system.mount;
+    return mount?.hasCondition ? mount : null;
+}
+
+/** Who has the condition: the participant's actor and, when they ride, their mount. */
+export function conditionHolders(actor, participant, condition) {
+    const mount = participant?.skill === "Ride" ? getMount(actor) : null;
+    return [actor, mount].filter(a => a?.hasCondition?.(condition));
+}
+
+export const CONDITION_QUERY = "wfrp4e-pursuits.setCondition";
+
+/** Add or remove a condition. Players rarely own their mount, so the GM does it for them. */
+export async function setCondition(actor, condition, active) {
+    if (actor.isOwner) {
+        await (active ? actor.addCondition(condition) : actor.removeCondition(condition));
+        return;
+    }
+    await game.users.activeGM?.query(CONDITION_QUERY, { actorUuid: actor.uuid, condition, active });
+}
+
+export async function onConditionQuery({ actorUuid, condition, active }) {
+    if (!["prone", "entangled"].includes(condition)) return;
+    const actor = await fromUuid(actorUuid);
+    if (actor) await setCondition(actor, condition, active);
+}
+
 export function _getSelectedTokens() {
     const controlled = canvas.tokens.controlled;
     const targeted   = Array.from(game.user.targets).filter(t => !controlled.includes(t));
@@ -24,21 +69,23 @@ export function _getSelectedTokens() {
 }
 
 export function _tokensToParticipants(tokens) {
-    return tokens.map(t => ({
-        name:                 t.document.name,
-        tokenUuid:            t.document.uuid,
-        actorUuid:            t.actor?.uuid ?? "",
-        move:                 t.actor?.system?.details?.move?.value ?? 4,
-        skill:                "Athletics",
-        moveRating:           null,
-        // Continuous-turn state fields. Stamped at join time; advanced by
-        // applyComplexAction in the round flow.
-        actionsTaken:         0,
-        lastSl:               null,
-        lastActionType:       null,
-        lastActionMessageIds: [],
-        pronedThisAction:     false,
-    }));
+    return tokens.map(t => {
+        const actor = t.actor;
+        const moveRating = getMount(actor)?.system?.details?.move?.value ?? null;
+        return {
+            name:                 t.document.name,
+            tokenUuid:            t.document.uuid,
+            actorUuid:            actor?.uuid ?? "",
+            move:                 actor?.system?.details?.move?.value ?? 4,
+            skill:                moveRating === null ? "Athletics" : "Ride",
+            moveRating,
+            actionsTaken:         0,
+            lastSl:               null,
+            lastActionType:       null,
+            lastActionMessageIds: [],
+            pronedThisAction:     false,
+        };
+    });
 }
 
 /**

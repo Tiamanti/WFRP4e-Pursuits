@@ -4,8 +4,9 @@ import {
     getComplexTokenData, getTokenData, joinPursuit, rollInitiativeOrdered, rollSkill,
     rollForSL, rollPerception,
     createObstacle, createCustomObstacle, waitForObstacleInDiagram, waitForNoObstacleInDiagram,
-    removeActorCondition, clickRollSkill, clickRollPerception,
+    acceptNavigation, removeActorCondition, clickRollSkill, clickRollPerception, selectTestType,
 } from "../helpers.mjs"
+import { OBSTACLE_TABLE_META as OBSTACLE_TABLE } from "./obstacle-table-meta.mjs"
 
 // Requires the wfrp4e-up-in-arms module to be active in the test world.
 //
@@ -71,6 +72,7 @@ test.describe("complex pursuit: obstacles", () => {
         await clickRollSkill(fw, guard.tokenUuid)
         await fw.submitDialog()   // movement dialog
         await fw.submitDialog()   // navigation dialog
+        await acceptNavigation(fw)
 
         // −0 SL is still a failure → Large Log consequence → prone applied + notification posted.
         await fw.waitForSelector(".pursuit-notification")
@@ -115,6 +117,7 @@ test.describe("complex pursuit: obstacles", () => {
         await clickRollSkill(fw, guard.tokenUuid)
         await fw.submitDialog()
         await fw.submitDialog()
+        await acceptNavigation(fw)
 
         // Guard not in navigatedBy → obstacle node remains in diagram.
         await waitForObstacleInDiagram(fw)
@@ -232,6 +235,7 @@ test.describe("complex pursuit: obstacles", () => {
         await clickRollSkill(fw, guard.tokenUuid)
         await fw.submitDialog()
         await fw.submitDialog()
+        await acceptNavigation(fw)
 
         // Consequences notification posted even on fail.
         await fw.waitForSelector(".pursuit-notification")
@@ -257,11 +261,13 @@ test.describe("complex pursuit: obstacles", () => {
         await clickRollSkill(fw, guard.tokenUuid)
         await fw.submitDialog()   // movement dialog
         await fw.submitDialog()   // navigation dialog
+        await acceptNavigation(fw)
 
         // Notification posted confirming consequences.
         await fw.waitForSelector(".pursuit-notification")
 
         // Quarry takes their turn so guard's next turn begins.
+        await fw.waitForSelector(`.pursuit-card.pursuit-round [data-action="rollSkill"][data-token-uuid="${quarry.tokenUuid}"]`)
         await rollSkill(fw, quarry, 0)
 
         // Guard's next turn: Entangled → Untangle button must be shown instead of the normal Roll button.
@@ -289,6 +295,7 @@ test.describe("complex pursuit: obstacles", () => {
         await clickRollSkill(fw, guard.tokenUuid)
         await fw.submitDialog()   // movement dialog
         await fw.submitDialog()   // navigation dialog
+        await acceptNavigation(fw)
 
         // Fall damage notification appears.
         await fw.waitForSelector(".pursuit-notification")
@@ -334,6 +341,7 @@ test.describe("complex pursuit: obstacles", () => {
         await clickRollSkill(fw, guard.tokenUuid)
         await fw.submitDialog()   // movement dialog
         await fw.submitDialog()   // navigation dialog
+        await acceptNavigation(fw)
 
         // Text-fallback notification must name the obstacle and repeat consequencesText.
         await fw.waitForSelector(".pursuit-notification")
@@ -367,8 +375,122 @@ test.describe("complex pursuit: obstacles", () => {
         await clickRollSkill(fw, guard.tokenUuid)
         await fw.submitDialog()
         await fw.submitDialog()
+        await acceptNavigation(fw)
 
         // blocksProgress=true → guard not added to navigatedBy → obstacle node remains.
         await waitForObstacleInDiagram(fw)
     })
+})
+
+// Smoke test: run every OBSTACLE_TABLE entry once with three pursuer types.
+//
+// Tokens required (in addition to Quarry 1 and Guard 1 already used above):
+//   Rider  — Ride=40, Perception=40, move=4
+//   Driver — Drive=40, Perception=40, move=4
+//
+// Athletics is a basic skill — all actors have it. Every pursuer therefore opens a nav dialog
+// on Athletics obstacles (die=99 → fail).
+//
+// Obstacle placement: relativeDistance=−4 → absolutePosition = quarryStart(5)+(−4) = 1
+//   Quarry at pos=5 ≥ 1 → auto-added to navigatedBy; never gets a nav test
+//   Pursuers at pos=0 < 1 → must cross; need SL=4 (sprint → newPos=2 > 1)
+//
+// Per-participant nav logic:
+//   Athletics and Climb are basic skills → nav dialog opens for all pursuers; die=99 → fail
+//   Exception: obs 13 (Unattended Cart Full of Cabbages) + pursuitSkill=Athletics
+//              → failed Climb → consequence calls setupCharacteristic("i") → Initiative dialog
+//              (Guard 1 only; Rider/Driver have pursuit skill Ride/Drive so consequences["Ride/Drive"] is
+//              undefined → generic chat message, no dialog)
+//
+// Non-auto-perceived obstacles: perception button shown before roll button for each pursuer.
+//   die=99 always fails perception (actors have Perception ≤ 99).
+//   After perception attempt (pass or fail) the roll button becomes visible.
+
+test.describe("complex pursuit: all obstacles — each pursuer fails navigation (smoke)", () => {
+    const QUARRY_NAME  = "Quarry 1"
+    const GUARD_NAME   = "Guard 1"
+    const RIDER_NAME   = "Rider"
+    const DRIVER_NAME  = "Driver"
+
+    async function rollThroughObstacle(fw, token, obsEntry, pursuitSkill, isQuarry) {
+        // Non-auto-perceived: pursuer sees a Perception button before their roll button.
+        if (!isQuarry && !obsEntry.isAutoPerceived) {
+            await fw.waitForSelector(
+                `.pursuit-card.pursuit-round [data-action="rollPerception"][data-token-uuid="${token.tokenUuid}"]`,
+            )
+            await fw.queueDiceOverride(100, 1, 99)
+            await clickRollPerception(fw, token.tokenUuid)
+            await fw.submitDialog()
+        }
+
+        // Athletics and Climb are basic skills, so every pursuer gets a nav dialog.
+        const needsNav  = !isQuarry
+        // obs 13 + Athletics participant: failed Climb → consequence fires setupCharacteristic("i")
+        const needsInit = !isQuarry
+            && obsEntry.name === "Unattended Cart Full of Cabbages"
+            && pursuitSkill === "Athletics"
+
+        // Queue all dice before clicking (FIFO: movement first, then nav, then initiative).
+        await fw.queueDiceOverride(100, 1, rollForSL(token.skill + token.moveModifier, isQuarry ? 0 : 4))
+        if (needsNav)  await fw.queueDiceOverride(100, 1, 99)
+        if (needsInit) await fw.queueDiceOverride(100, 1, 99)
+
+        // The card re-renders after the previous turn or a Perception test.
+        await fw.waitForSelector(
+            `.pursuit-card.pursuit-round [data-action="rollSkill"][data-token-uuid="${token.tokenUuid}"]`,
+        )
+        await clickRollSkill(fw, token.tokenUuid)
+        await fw.submitDialog()
+        if (needsNav)  await fw.submitDialog()
+        if (needsNav)  await acceptNavigation(fw)
+        if (needsInit) await fw.submitDialog()
+        // Twisted Ankle asks which leg is hurt.
+        if (obsEntry.name === "Pothole" && needsNav && pursuitSkill === "Athletics") await fw.submitDialog()
+    }
+
+    test.afterEach(async ({ fw }) => {
+        for (const name of [QUARRY_NAME, GUARD_NAME, RIDER_NAME, DRIVER_NAME]) {
+            for (const cond of ["prone", "entangled", "surprised"]) {
+                await removeActorCondition(fw, name, cond)
+            }
+        }
+    })
+
+    for (let i = 0; i < OBSTACLE_TABLE.length; i++) {
+        const obsEntry = OBSTACLE_TABLE[i]
+
+        test(`obstacle ${i}: ${obsEntry.name} — pursuers fail navigation`, async ({ fw }) => {
+            await fw.sendChatCommand("/pursuit complex")
+            await fw.waitForTextInLastChatMessage("Complex Pursuit")
+
+            await joinPursuit(fw, [QUARRY_NAME], "Quarry")
+            await joinPursuit(fw, [GUARD_NAME, RIDER_NAME, DRIVER_NAME], "Pursuers")
+            await fw.writeInLastChatMessageContaining(".pursuit-card", ".start-distance-input", "5")
+
+            const quarry = await getComplexTokenData(fw, QUARRY_NAME)
+            const guard  = await getComplexTokenData(fw, GUARD_NAME)
+            const rider  = await getComplexTokenData(fw, RIDER_NAME, "Ride")
+            const driver = await getComplexTokenData(fw, DRIVER_NAME, "Drive")
+
+            await selectTestType(fw, rider.tokenUuid, "Ride")
+            await selectTestType(fw, driver.tokenUuid, "Drive")
+
+            // Guard acts first so createObstacle is available on their turn before they roll.
+            await rollInitiativeOrdered(fw, [guard, rider, driver, quarry])
+
+            await fw.clickInLastChatMessage('[data-action="start"]')
+            await fw.waitForTextInLastChatMessageContaining(".pursuit-card.pursuit-round", "Round 1")
+
+            // absolutePosition = 5 + (−4) = 1; quarry (pos=5 ≥ 1) auto-navigated, pursuers (pos=0) are not.
+            await createObstacle(fw, i, -4)
+
+            await rollThroughObstacle(fw, guard,  obsEntry, "Athletics", false)
+            await rollThroughObstacle(fw, rider,  obsEntry, "Ride",      false)
+            await rollThroughObstacle(fw, driver, obsEntry, "Drive",     false)
+            await rollThroughObstacle(fw, quarry, obsEntry, "Athletics", true)
+
+            // All four participants acted → round auto-advances.
+            await fw.waitForTextInLastChatMessageContaining(".pursuit-card.pursuit-round", "Round 2")
+        })
+    }
 })

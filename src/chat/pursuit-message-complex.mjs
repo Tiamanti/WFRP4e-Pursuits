@@ -1,13 +1,15 @@
-import { updateMessage, REROLL_SOCKET } from "./pursuit-shared.mjs";
-import { renderComplexRoundContent } from "./pursuit-complex-render.mjs";
+import { conditionHolders, findSkillName, isSuccess, setCondition, updateMessage, REROLL_SOCKET } from "./pursuit-shared.mjs";
+import { canDropObstacle, renderComplexRoundContent } from "./pursuit-complex-render.mjs";
 import { onExcludePair, onIgnoreQuarry, onEndPursuit } from "./pursuit-complex-catch.mjs";
-import { applyComplexAction } from "./pursuit-round-complex.mjs";
+import { applyComplexAction, isNavigating, _isActiveComplexTurn } from "./pursuit-round-complex.mjs";
 import {
     _onJoinQuarry, _onJoinPursuers, _onRemoveParticipant,
     _onRollInitiative, _onStart,
 } from "./pursuit-complex-setup.mjs";
+import { _escapesEntanglement, _moveDifficulty, _searchDifficulty } from "./pursuit-complex-math.mjs";
 import { checkExhaustion } from "./exhaustion.mjs";
-import { handlePerceptionReroll } from "./obstacles.mjs";
+import { onApplyFall } from "./falls.mjs";
+import { createObstacleRecord, handlePerceptionReroll, sinkDeeper } from "./obstacles.mjs";
 import { applySimpleReroll } from "./pursuit-message-simple.mjs";
 import { openObstacleDialog } from "../apps/obstacle-dialog.mjs";
 
@@ -24,6 +26,10 @@ export function onRenderHTML(message, html) {
         const handler = _actions[target.dataset.action];
         if (handler) {
             ev.preventDefault();
+            if (_turnActions.has(target.dataset.action) && isNavigating(message.id)) {
+                ui.notifications.warn(game.i18n.localize("PURSUITS.NavigationFirst"));
+                return;
+            }
             await handler(message, ev, target);
         }
     });
@@ -37,6 +43,8 @@ export function onRenderHTML(message, html) {
     });
 }
 
+const _turnActions = new Set(["rollSkill", "skipRoll", "removeCondition", "rollStrengthEscape", "rollPerception", "dropObstacle"]);
+
 const _actions = {
     joinQuarry:        _onJoinQuarry,
     joinPursuers:      _onJoinPursuers,
@@ -44,9 +52,12 @@ const _actions = {
     rollInitiative:    _onRollInitiative,
     start:             _onStart,
     rollSkill:         _onRollSkill,
+    skipRoll:          _onSkipRoll,
     removeCondition:   _onRemoveCondition,
     rollStrengthEscape: _onRollStrengthEscape,
     createObstacle:    _onCreateObstacle,
+    dropObstacle:      _onDropObstacle,
+    applyFall:         onApplyFall,
     rollPerception:    _onRollPerception,
     excludePair:       onExcludePair,
     ignoreQuarry:      onIgnoreQuarry,
@@ -74,13 +85,9 @@ async function _onRollSkill(message, ev, target) {
     const skillName      = participant?.skill ?? "Athletics";
     const move           = participant?.move ?? 4;
 
-    let difficulty;
-    if      (move <= 1) difficulty = "veryHard";
-    else if (move <= 2) difficulty = "hard";
-    else if (move <= 3) difficulty = "challenging";
-    else                difficulty = "average";
+    const difficulty     = _moveDifficulty(move, skillName);
 
-    const test = await actor.setupSkill(skillName, { appendTitle: "  - Pursuit", skipTargets: true, fields: { difficulty } });
+    const test = await actor.setupSkill(findSkillName(actor, skillName), { appendTitle: "  - Pursuit", skipTargets: true, fields: { difficulty } });
     if (!test) return;
     await test.roll();
     const sl = Number(test.result?.SL ?? 0);
@@ -88,18 +95,40 @@ async function _onRollSkill(message, ev, target) {
     const liveData        = game.messages.get(message.id)?.flags?.["wfrp4e-pursuits"] ?? {};
     const messageId       = test.context?.messageId;
     const newActionsTaken = (participant.actionsTaken ?? 0) + 1;
-    await applyComplexAction(message, liveData, tokenUuid, { sl, messageId, isReroll: false, isSkip: false });
-    await checkExhaustion(actor, participant, newActionsTaken);
+    const applied = await applyComplexAction(message, liveData, tokenUuid, { sl, messageId, isReroll: false, isSkip: false });
+    if (applied !== false) await checkExhaustion(actor, participant, newActionsTaken);
+}
+
+/** Spend the turn without moving. It still counts towards exhaustion. */
+async function _skipTurn(message, actor, tokenUuid, extraParticipantFields = {}) {
+    const liveData    = game.messages.get(message.id)?.flags?.["wfrp4e-pursuits"] ?? {};
+    const participant = [...(liveData.quarry ?? []), ...(liveData.pursuers ?? [])].find(p => p.tokenUuid === tokenUuid);
+    const applied     = await applyComplexAction(message, liveData, tokenUuid, { isSkip: true, extraParticipantFields });
+    if (applied !== false) await checkExhaustion(actor, participant, (participant.actionsTaken ?? 0) + 1);
+}
+
+async function _onSkipRoll(message, ev, target) {
+    const { actorUuid, tokenUuid } = target.dataset;
+    const actor = actorUuid ? await fromUuid(actorUuid) : null;
+    if (!game.user.isGM && !actor?.isOwner) {
+        ui.notifications.warn(game.i18n.localize("PURSUITS.NotYourTurn"));
+        return;
+    }
+    await _skipTurn(message, actor, tokenUuid);
 }
 
 async function _onRemoveCondition(message, ev, target) {
     const { actorUuid, tokenUuid, condition } = target.dataset;
     const actor = actorUuid ? await fromUuid(actorUuid) : null;
     if (!actor) return;
-    await actor.removeCondition(condition);
-
-    const liveData = game.messages.get(message.id)?.flags?.["wfrp4e-pursuits"] ?? {};
-    await applyComplexAction(message, liveData, tokenUuid, { isReroll: false, isSkip: true, messageId: null });
+    if (!game.user.isGM && !actor.isOwner) {
+        ui.notifications.warn(game.i18n.localize("PURSUITS.NotYourTurn"));
+        return;
+    }
+    const liveData    = game.messages.get(message.id)?.flags?.["wfrp4e-pursuits"] ?? {};
+    const participant = [...(liveData.quarry ?? []), ...(liveData.pursuers ?? [])].find(p => p.tokenUuid === tokenUuid);
+    for (const holder of conditionHolders(actor, participant, condition)) await setCondition(holder, condition, false);
+    await _skipTurn(message, actor, tokenUuid);
 }
 
 async function _onRollStrengthEscape(message, ev, target) {
@@ -115,7 +144,9 @@ async function _onRollStrengthEscape(message, ev, target) {
     const participant = [...(flags.quarry ?? []), ...(flags.pursuers ?? [])]
         .find(p => p.tokenUuid === tokenUuid);
 
-    const test = await actor.setupCharacteristic("s", {
+    const holder = conditionHolders(actor, participant, "entangled")[0] ?? actor;
+
+    const test = await holder.setupCharacteristic("s", {
         appendTitle: " - Escape Entanglement",
         skipTargets: true,
     });
@@ -124,84 +155,122 @@ async function _onRollStrengthEscape(message, ev, target) {
     const actorSl = Number(test.result?.SL ?? 0);
 
     const thresholdRoll = Math.floor(Math.random() * 100) + 1;
-    const thresholdSl   = Math.floor((thresholdRoll - threshold) / 10);
+    const strength      = holder.system.characteristics.s.value;
 
-    const freed = actorSl > thresholdSl;
-    if (freed) await actor.removeCondition("entangled");
+    const freed = _escapesEntanglement(actorSl, strength, threshold, thresholdRoll);
+    if (freed) await setCondition(holder, "entangled", false);
 
-    const pName = participant?.name ?? actor.name;
+    const pName = holder === actor ? (participant?.name ?? actor.name) : holder.name;
     const resultMsg = freed
         ? `<strong>${pName}</strong> breaks free from entanglement!`
-        : `<strong>${pName}</strong> fails to break free (SL ${actorSl} vs. ${thresholdSl}) and remains entangled.`;
+        : `<strong>${pName}</strong> fails to break free (SL ${actorSl}, opposed by Strength ${threshold} rolling ${thresholdRoll}) and remains entangled.`;
     await ChatMessage.create({
         content: `<div class="pursuit-card pursuit-notification"><p>${resultMsg}</p></div>`,
     });
 
-    const liveData = game.messages.get(message.id)?.flags?.["wfrp4e-pursuits"] ?? {};
-    await applyComplexAction(message, liveData, tokenUuid, {
-        isReroll:             false,
-        isSkip:               true,
-        messageId:            null,
-        extraParticipantFields: freed ? { entangledThreshold: null } : {},
+    const fields = freed ? { entangledThreshold: null, quicksandRounds: null } : await sinkDeeper(holder, participant);
+    await _skipTurn(message, actor, tokenUuid, { ...fields, turnMessageIds: [test.context?.messageId].filter(Boolean) });
+}
+
+/** Change fields of an active pursuit and re-render its card. */
+async function _updatePursuit(message, changes) {
+    const data    = { ...game.messages.get(message.id)?.flags?.["wfrp4e-pursuits"], ...changes };
+    const content = await renderComplexRoundContent({
+        pursuitType:    data.pursuitType,
+        distance:       data.distance,
+        escapeDistance: data.escapeDistance,
+        quarry:         data.quarry   ?? [],
+        pursuers:       data.pursuers ?? [],
+        roundLog:       data.roundLog ?? [],
+        ignoredPairs:   data.ignoredPairs  ?? [],
+        caughtPending:  data.caughtPending ?? [],
+        obstacles:      data.obstacles     ?? [],
     });
+    const flags = Object.fromEntries(Object.entries(changes).map(([key, value]) => [`flags.wfrp4e-pursuits.${key}`, value]));
+    await updateMessage(message.id, { content, ...flags });
 }
 
 async function _onCreateObstacle(message, ev, target) {
     if (!game.user.isGM) return;
-    const liveData = game.messages.get(message.id)?.flags?.["wfrp4e-pursuits"] ?? {};
-    const quarry   = liveData.quarry   ?? [];
-    const pursuers = liveData.pursuers ?? [];
-    const allParticipants    = [...quarry, ...pursuers];
-    const maxQuarryPosition  = quarry.length > 0 ? Math.max(...quarry.map(q => q.position ?? 0)) : 0;
+    const { quarry = [] }   = game.messages.get(message.id)?.flags?.["wfrp4e-pursuits"] ?? {};
+    const maxQuarryPosition = quarry.length > 0 ? Math.max(...quarry.map(q => q.position ?? 0)) : 0;
 
-    const result = await openObstacleDialog(maxQuarryPosition);
+    const result = await openObstacleDialog();
     if (!result) return;
 
-    const { obstacleEntry, relativeDistance } = result;
-    const absolutePosition = maxQuarryPosition + relativeDistance;
+    const { quarry: freshQuarry = [], pursuers = [], obstacles = [] } = game.messages.get(message.id)?.flags?.["wfrp4e-pursuits"] ?? {};
+    const obstacle = createObstacleRecord(result.obstacleEntry, maxQuarryPosition + result.relativeDistance, [...freshQuarry, ...pursuers]);
+    await _updatePursuit(message, { obstacles: [...obstacles, obstacle] });
+}
 
-    const navigatedBy = allParticipants
-        .filter(p => (p.position ?? 0) >= absolutePosition)
-        .map(p => p.tokenUuid);
-
-    const perceivedBy = obstacleEntry.isAutoPerceived
-        ? allParticipants.filter(p => !navigatedBy.includes(p.tokenUuid)).map(p => p.tokenUuid)
-        : [];
-
-    const obstacle = {
-        id:                            foundry.utils.randomID(),
-        name:                          obstacleEntry.name,
-        position:                      absolutePosition,
-        perceivedText:                 obstacleEntry.perceivedText,
-        isAutoPerceived:               obstacleEntry.isAutoPerceived,
-        perceptionDifficulty:          obstacleEntry.perceptionDifficulty,
-        testToNavigate:                obstacleEntry.testToNavigate,
-        testToNavigateUnperceived:     obstacleEntry.testToNavigateUnperceived,
-        navigateSkill:                 obstacleEntry.navigateSkill,
-        navigateDifficulty:            obstacleEntry.navigateDifficulty,
-        navigateSkillUnperceived:      obstacleEntry.navigateSkillUnperceived ?? null,
-        navigateDifficultyUnperceived: obstacleEntry.navigateDifficultyUnperceived,
-        consequencesText:              obstacleEntry.consequencesText,
-        blocksProgress:                obstacleEntry.blocksProgress,
-        perceivedBy,
-        navigatedBy,
-        perceptionTests:               [],
+/** The quarry finds or brings something to drop behind them, then deploys it with an Athletics Test. */
+async function _onDropObstacle(message, ev, target) {
+    const { actorUuid, tokenUuid } = target.dataset;
+    const actor = actorUuid ? await fromUuid(actorUuid) : null;
+    const read  = () => {
+        const data = game.messages.get(message.id)?.flags?.["wfrp4e-pursuits"] ?? {};
+        return { data, participant: (data.quarry ?? []).find(q => q.tokenUuid === tokenUuid) };
     };
-
-    const freshData = game.messages.get(message.id)?.flags?.["wfrp4e-pursuits"] ?? {};
-    const obstacles = [...(freshData.obstacles ?? []), obstacle];
-    const content   = await renderComplexRoundContent({
-        pursuitType:    freshData.pursuitType,
-        distance:       freshData.distance,
-        escapeDistance: freshData.escapeDistance,
-        quarry:         freshData.quarry   ?? [],
-        pursuers:       freshData.pursuers ?? [],
-        roundLog:       freshData.roundLog ?? [],
-        ignoredPairs:   freshData.ignoredPairs  ?? [],
-        caughtPending:  freshData.caughtPending ?? [],
-        obstacles,
+    const mayAct = () => {
+        const { data, participant } = read();
+        return canDropObstacle(participant) && _isActiveComplexTurn(data, tokenUuid);
+    };
+    if (!actor || (!game.user.isGM && !actor.isOwner) || !mayAct()) {
+        ui.notifications.warn(game.i18n.localize("PURSUITS.NotYourTurn"));
+        return;
+    }
+    const notify = key => ChatMessage.create({
+        content: `<div class="pursuit-card pursuit-notification"><p>${game.i18n.format(key, { name: `<strong>${read().participant.name}</strong>` })}</p></div>`,
     });
-    await updateMessage(message.id, { content, "flags.wfrp4e-pursuits.obstacles": obstacles });
+    const turnMessageIds = [];
+    // One attempt per turn, spent as soon as anything has been rolled.
+    const spendAttempt = (changes = {}) => _updatePursuit(message, {
+        quarry: read().data.quarry.map(q => q.tokenUuid === tokenUuid ? { ...q, obstacleTurn: q.actionsTaken ?? 0, turnMessageIds } : q),
+        ...changes,
+    });
+
+    const source = await foundry.applications.api.DialogV2.wait({
+        classes: ["obstacle-source-dialog"],
+        window:  { title: "PURSUITS.DropObstacle" },
+        content: `<p>${game.i18n.localize("PURSUITS.DropObstacleHint")}</p>`,
+        buttons: [
+            { action: "search",   label: "PURSUITS.SearchSurroundings", default: true },
+            { action: "trapping", label: "PURSUITS.UseTrapping" },
+        ],
+        rejectClose: false,
+    });
+    if (!source) return;
+
+    if (source === "search") {
+        const difficulty = _searchDifficulty(read().data.escapeDistance);
+        const search = await actor.setupSkill("Perception", { appendTitle: " - Find an obstacle", skipTargets: true, fields: { difficulty } });
+        if (!search || !mayAct()) return;
+        await search.roll();
+        turnMessageIds.push(search.context.messageId);
+        if (!isSuccess(Number(search.result?.SL ?? 0))) {
+            await spendAttempt();
+            await notify("PURSUITS.ObstacleNotFound");
+            return;
+        }
+    }
+
+    const result = await openObstacleDialog({ isDropped: true });
+    const deploy = result && await actor.setupSkill("Athletics", { appendTitle: " - Deploy an obstacle", skipTargets: true, fields: { difficulty: "challenging" } });
+    if (!mayAct()) return;
+    if (!deploy) {
+        if (source === "search") await spendAttempt();
+        return;
+    }
+    await deploy.roll();
+    turnMessageIds.push(deploy.context.messageId);
+    if (!isSuccess(Number(deploy.result?.SL ?? 0))) {
+        await notify("PURSUITS.ObstacleDeployFailed");
+        await _skipTurn(message, actor, tokenUuid, { turnMessageIds });
+        return;
+    }
+    const { data, participant } = read();
+    const obstacle = createObstacleRecord(result.obstacleEntry, participant.position ?? 0, [...data.quarry, ...(data.pursuers ?? [])]);
+    await spendAttempt({ obstacles: [...(data.obstacles ?? []), obstacle] });
 }
 
 async function _onRollPerception(message, ev, target) {
@@ -228,8 +297,7 @@ async function _onRollPerception(message, ev, target) {
     await test.roll();
 
     const sl        = Number(test.result?.SL ?? 0);
-    // sl >= 0 is insufficient: Number("-0") === -0, and -0 >= 0 is true in JS.
-    const passed    = sl > 0 || (sl === 0 && !Object.is(sl, -0));
+    const passed    = isSuccess(sl);
     const messageId = test.context?.messageId;
 
     if (passed) obs.perceivedBy = [...obs.perceivedBy, tokenUuid];
@@ -286,8 +354,10 @@ export async function dispatchReroll(payload) {
 }
 
 export async function onTestRolled(test) {
-    if (!test.context?.reroll) return;
-    const previousMessageId = test.context.previousMessage;
+    // Fortune for +1 SL and GM edits change the test's message in place. A reroll, such as with
+    // Fortune or a Dark Deal, posts a new one.
+    const { messageId: editedMessageId, reroll, previousMessage } = test.context ?? {};
+    const previousMessageId = editedMessageId || (reroll ? previousMessage : null);
     if (!previousMessageId) return;
 
     for (const message of game.messages) {
@@ -331,18 +401,25 @@ export async function onTestRolled(test) {
         const pursuitMsgId = message.id;
         const newSl        = Number(test.result?.SL ?? 0);
 
-        let captureId;
-        captureId = Hooks.on("createChatMessage", async (newMsg) => {
-            if (newMsg.type !== "test") return;
-            Hooks.off("createChatMessage", captureId);
+        const report = async newMessageId => {
             const payload = isPerceptionReroll
-                ? { isPerceptionReroll: true, pursuitMsgId, entryTokenUuid, obstacleId: perceptionObsId, newSl, passed: newSl >= 0, newMessageId: newMsg.id }
-                : { pursuitType, pursuitMsgId, entryTokenUuid, newSl, newMessageId: newMsg.id };
+                ? { isPerceptionReroll: true, pursuitMsgId, entryTokenUuid, obstacleId: perceptionObsId, newSl, passed: isSuccess(newSl), newMessageId }
+                : { pursuitType, pursuitMsgId, entryTokenUuid, newSl, newMessageId };
             if (game.user.isGM) {
                 await dispatchReroll(payload);
             } else {
                 game.socket.emit(REROLL_SOCKET, { action: "reroll", ...payload });
             }
+        };
+        if (editedMessageId) {
+            await report(null);
+            return;
+        }
+        const captureId = Hooks.on("createChatMessage", async (newMsg) => {
+            // Other tests may be posted in the meantime, by others or for a Dark Deal's Corruption.
+            if (newMsg.type !== "test" || newMsg.system.test?.context.previousMessage !== previousMessageId) return;
+            Hooks.off("createChatMessage", captureId);
+            await report(newMsg.id);
         });
         return;
     }

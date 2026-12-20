@@ -1,4 +1,4 @@
-import { updateMessage } from "./pursuit-shared.mjs";
+import { conditionHolders, findSkillName, setCondition, updateMessage } from "./pursuit-shared.mjs";
 import { renderSimpleRoundContent, resolveSimpleRound, _simpleRoundResolvable } from "./pursuit-round-simple.mjs";
 import { _onJoinQuarry, _onJoinPursuers, _onRemoveParticipant, _onStart } from "./pursuit-simple-setup.mjs";
 import { _onAbandonQuarry, _onIgnoreCaptured, _onCapturedBySome, _onDoneCaptureSelect, _onEndSimplePursuit } from "./pursuit-simple-capture.mjs";
@@ -16,7 +16,7 @@ export async function applySimpleReroll({ pursuitMsgId, entryTokenUuid, newSl, n
 
     const updatedSlResults = liveSlResults.map(r =>
         r.tokenUuid === entryTokenUuid
-            ? { ...r, sl: newSl, messageIds: [...(r.messageIds ?? []), newMessageId] }
+            ? { ...r, sl: newSl, messageIds: [...(r.messageIds ?? []), newMessageId].filter(Boolean) }
             : r
     );
 
@@ -70,6 +70,7 @@ const _actions = {
     start:             _onStart,
     resolveRound:      _onResolveRound,
     rollSkill:         _onRollSkill,
+    skipRoll:          _onSkipRoll,
     removeCondition:   _onRemoveCondition,
     abandonQuarry:     _onAbandonQuarry,
     ignoreCaptured:    _onIgnoreCaptured,
@@ -98,17 +99,30 @@ async function _onRollSkill(message, ev, target) {
     const participant    = allParticipants.find(p => p.tokenUuid === tokenUuid);
     const skillName      = participant?.skill ?? "Athletics";
 
-    const test = await actor.setupSkill(skillName, { appendTitle: " - Pursuit", skipTargets: true });
+    const test = await actor.setupSkill(findSkillName(actor, skillName), { appendTitle: " - Pursuit", skipTargets: true });
     if (!test) return;
     await test.roll();
     const sl = Number(test.result?.SL ?? 0);
+    const messageId = test.context?.messageId;
+    await _saveSlResult(message, { tokenUuid, sl, messageIds: messageId ? [messageId] : [] }, skillName);
+}
 
+async function _onSkipRoll(message, ev, target) {
+    const { actorUuid, tokenUuid } = target.dataset;
+    const actor = actorUuid ? await fromUuid(actorUuid) : null;
+    if (!game.user.isGM && !actor?.isOwner) {
+        ui.notifications.warn(game.i18n.localize("PURSUITS.NotYourToken"));
+        return;
+    }
+    await _saveSlResult(message, { tokenUuid, sl: 0, messageIds: [] });
+}
+
+async function _saveSlResult(message, result, pursuitSkill) {
     const liveData         = game.messages.get(message.id)?.flags?.["wfrp4e-pursuits"] ?? {};
-    const messageId        = test.context?.messageId;
     const currentSlResults = Array.isArray(liveData.slResults) ? liveData.slResults : [];
     const newSlResults     = [
-        ...currentSlResults.filter(r => r.tokenUuid !== tokenUuid),
-        { tokenUuid, sl, messageIds: messageId ? [messageId] : [] },
+        ...currentSlResults.filter(r => r.tokenUuid !== result.tokenUuid),
+        result,
     ];
     const content = await renderSimpleRoundContent({
         pursuitType:    liveData.pursuitType,
@@ -118,7 +132,7 @@ async function _onRollSkill(message, ev, target) {
         quarry:         liveData.quarry   ?? [],
         pursuers:       liveData.pursuers ?? [],
         roundLog:       liveData.roundLog ?? [],
-        pursuitSkill:   skillName,
+        pursuitSkill:   pursuitSkill ?? liveData.pursuitSkill ?? "Athletics",
         slResults:      newSlResults,
         skippedUuids:   liveData.skippedUuids ?? [],
         caught:         false,
@@ -133,9 +147,14 @@ async function _onRemoveCondition(message, ev, target) {
     const { actorUuid, tokenUuid, condition } = target.dataset;
     const actor = actorUuid ? await fromUuid(actorUuid) : null;
     if (!actor) return;
-    await actor.removeCondition(condition);
+    if (!game.user.isGM && !actor.isOwner) {
+        ui.notifications.warn(game.i18n.localize("PURSUITS.NotYourToken"));
+        return;
+    }
+    const liveData    = game.messages.get(message.id)?.flags?.["wfrp4e-pursuits"] ?? {};
+    const participant = [...(liveData.quarry ?? []), ...(liveData.pursuers ?? [])].find(p => p.tokenUuid === tokenUuid);
+    for (const holder of conditionHolders(actor, participant, condition)) await setCondition(holder, condition, false);
 
-    const liveData     = game.messages.get(message.id)?.flags?.["wfrp4e-pursuits"] ?? {};
     const skippedUuids = [...(liveData.skippedUuids ?? []), tokenUuid].filter(Boolean);
     const content      = await renderSimpleRoundContent({
         pursuitType:    liveData.pursuitType,
