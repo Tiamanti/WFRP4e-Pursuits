@@ -232,7 +232,7 @@ export async function removeActorCondition(fw, actorName, condition) {
 }
 
 /**
- * Remove every effect and injury from every world actor and heal them, so nothing left by one test can affect the next.
+ * Remove every effect, injury and disease from every world actor and heal them, so nothing left by one test can affect the next.
  * @param {import("../../src/framework.mjs").FoundryTestFramework} fw
  */
 export async function resetActorEffects(fw) {
@@ -240,7 +240,7 @@ export async function resetActorEffects(fw) {
         for (const actor of game.actors) {
             if (actor.effects.size) await actor.deleteEmbeddedDocuments("ActiveEffect", [], { deleteAll: true })
             if (actor.system.status.mount?.mounted) await actor.update({ "system.status.mount": { id: "", mounted: false } })
-            const injuries = actor.items.filter(i => ["critical", "injury"].includes(i.type)).map(i => i.id)
+            const injuries = actor.items.filter(i => ["critical", "injury", "disease"].includes(i.type)).map(i => i.id)
             if (injuries.length) await actor.deleteEmbeddedDocuments("Item", injuries)
             const wounds = actor.system.status.wounds
             if (wounds.value !== wounds.max) await actor.update({ "system.status.wounds.value": wounds.max })

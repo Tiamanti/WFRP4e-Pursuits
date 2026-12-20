@@ -66,13 +66,15 @@ A library of 15 pre-built obstacle types drawn from the SPEC table, plus a free-
 
 #### Consequence automation
 
+Anyone who falls into a Filthy Puddle or a Slick of Fish Guts gets a **Filthy** effect: −2 SL to Fellowship Tests until it is removed from their sheet.
+
 Where there is no automation, the consequences are posted to chat for the GM.
 
 | Obstacle | Athletics | Ride | Drive |
 |---|---|---|---|
 | Large Log | [x] | [x] | [x] |
 | Haystack | [x] | [ ] | [ ] |
-| Filthy Puddle | [ ] | [ ] | [ ] |
+| Filthy Puddle | [x] | [ ] | [ ] |
 | Crates of Merchandise | [x] | [x] | [ ] |
 | Closed Gate | [x] | [ ] | [ ] |
 | Pothole | [x] | [ ] | [ ] |

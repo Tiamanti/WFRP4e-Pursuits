@@ -22,7 +22,9 @@ function makeActor(tbBonus = 2) {
         setupCharacteristic:     vi.fn(),
         system: {
             characteristics: { t: { bonus: tbBonus } },
+            status:          { wounds: { value: 12, max: 12 } },
         },
+        effects: [],
     };
 }
 
@@ -206,7 +208,67 @@ describe("OBSTACLE_TABLE consequence functions", () => {
         });
     });
 
+    const expectFilthyEffect = () => {
+        const [type, [effect]] = actor.createEmbeddedDocuments.mock.calls[0];
+        expect(type).toBe("ActiveEffect");
+        expect(effect.name).toBe("Filthy");
+    };
+
+    describe("Filthy Puddle", () => {
+        const fail = () => {
+            const entry = obstacleByName("Filthy Puddle");
+            return entry.consequences["Athletics"]("Actor.test", -1, entry, "Hero");
+        };
+
+        it("makes the actor filthy and says so", async () => {
+            await fail();
+            expectFilthyEffect();
+            expect(actor.addCondition).not.toHaveBeenCalled();
+            expect(ChatMessage.create.mock.calls[0][0].content).toContain("Hero");
+        });
+
+        it("does not stack on an actor who is already filthy", async () => {
+            actor.effects = [{ flags: { "wfrp4e-pursuits": { isFilthy: true } } }];
+            await fail();
+            expect(actor.createEmbeddedDocuments).not.toHaveBeenCalled();
+        });
+    });
+
     describe("Slick of Fish Guts", () => {
+        const disease = { toObject: () => ({ type: "disease", name: "Festering Wound" }) };
+
+        const failWounded = async SL => {
+            actor.system.status.wounds.value = 11;
+            actor.setupSkill.mockResolvedValue({ roll: vi.fn(), result: { SL } });
+            fromUuid.mockImplementation(async uuid => uuid.startsWith("Compendium.") ? disease : actor);
+            const entry = obstacleByName("Slick of Fish Guts");
+            await entry.consequences["Athletics"]("Actor.test", -1, entry, "Hero");
+        };
+
+        it("makes the actor filthy", async () => {
+            const entry = obstacleByName("Slick of Fish Guts");
+            await entry.consequences["Athletics"]("Actor.test", -1, entry, "Hero");
+            expectFilthyEffect();
+        });
+
+        it("does not test for a Festering Wound at full Wounds", async () => {
+            const entry = obstacleByName("Slick of Fish Guts");
+            await entry.consequences["Athletics"]("Actor.test", -1, entry, "Hero");
+            expect(actor.setupSkill).not.toHaveBeenCalled();
+        });
+
+        it.each(["-1", "-0"])("gives a wounded actor a Festering Wound on a failed Easy Endurance Test (SL %s)", async SL => {
+            await failWounded(SL);
+            expect(actor.setupSkill).toHaveBeenCalledWith("Endurance", expect.objectContaining({ fields: { difficulty: "easy" } }));
+            expect(actor.createEmbeddedDocuments).toHaveBeenCalledWith("Item", [disease.toObject()]);
+        });
+
+        it("spares a wounded actor who passes the Endurance Test", async () => {
+            await failWounded("+0");
+            expect(actor.setupSkill).toHaveBeenCalledOnce();
+            expect(actor.createEmbeddedDocuments).not.toHaveBeenCalledWith("Item", expect.anything());
+        });
+
         it("adds prone on failed Athletics", async () => {
             const entry = obstacleByName("Slick of Fish Guts");
             await entry.consequences["Athletics"]("Actor.test", -1, entry, "Hero");
@@ -235,6 +297,15 @@ describe("OBSTACLE_TABLE consequence functions", () => {
             const entry = obstacleByName("Workman on Ladder");
             await entry.consequences["Athletics"]("Actor.test", -1, entry, "Hero");
             expect(actor.addCondition).toHaveBeenCalledWith("prone");
+        });
+
+        it("shows the labourer's fall damage without dealing it to anyone", async () => {
+            const entry = obstacleByName("Workman on Ladder");
+            await entry.consequences["Athletics"]("Actor.test", -1, entry, "Hero");
+            const { content } = ChatMessage.create.mock.calls[0][0];
+            // Every d10 rolls 5: 5 yards, 5 + 5 × 3 Damage.
+            expect(content).toContain("fall 5 yard(s) and take 20 Damage");
+            expect(actor.applyBasicDamage).not.toHaveBeenCalled();
         });
 
         it("posts a notification mentioning the labourer", async () => {
@@ -639,14 +710,11 @@ describe("applyComplexAction — obstacle consequence dispatch", () => {
             result: { SL: "-1" },
         });
 
-        // Filthy Puddle: automaticConsequences=false — no consequence function.
+        // Unattended Cart: automaticConsequences=false — no consequence function.
         const data = baseData({
             quarry:   [mkP("q1", { initiative: 5,  position: 10, joinOrder: 1 })],
             pursuers: [mkP("p1", { initiative: 20, position: 0,  joinOrder: 2, actorUuid: "Actor.p1" })],
-            obstacles: [liveObs("Filthy Puddle", {
-                perceivedBy: ["p1"],
-                navigateDifficulty: "average",
-            })],
+            obstacles: [liveObs("Unattended Cart")],
         });
 
         await applyComplexAction(message, data, "p1", { sl: 4, messageId: "roll-001" });

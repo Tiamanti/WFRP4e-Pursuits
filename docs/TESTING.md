@@ -33,7 +33,7 @@ Chromium (Playwright).
 | `tests/e2e/complex/complex-difficulty.test.mjs` | 2 | targets of real rolls: slow characters, Ride specialisations |
 | `tests/e2e/complex/complex-navigation.test.mjs` | 10 | a player accepting or rerolling a failed obstacle test, and the GM acting in the meantime |
 | `tests/e2e/complex/complex-skip.test.mjs` | 1 | Skip ends the turn without movement |
-| `tests/e2e/complex/complex-obstacles.test.mjs` | 12 + 15 | obstacle create/prune/diagram, nav pass/fail, perception gate, blocksProgress position cap, consequence automation, custom obstacles; plus parametrized smoke across all 15 OBSTACLE_TABLE entries with Athletics / Ride / Drive pursuers |
+| `tests/e2e/complex/complex-obstacles.test.mjs` | 14 + 15 | obstacle create/prune/diagram, nav pass/fail, perception gate, blocksProgress position cap, consequence automation, custom obstacles; plus parametrized smoke across all 15 OBSTACLE_TABLE entries with Athletics / Ride / Drive pursuers |
 
 Shared infrastructure:
 

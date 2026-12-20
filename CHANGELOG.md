@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-20
+
+### Added
+- Filthy Puddle and Slick of Fish Guts give a **Filthy** effect: -2 SL to Fellowship Tests until it is removed from the character.
+- Slick of Fish Guts: a character who is missing Wounds makes an Easy (+40) Endurance Test or contracts a Festering Wound.
+- Workman on Ladder: the message shows how far the labourer would fall and the Damage they would take.
+
 ## [1.2.0] - 2026-12-20
 
 ### Added
@@ -70,7 +77,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initiative rolling support for custom initiative rules (non-default `initiativeRule` system setting).
 - Reroll tracking: Fate Point rerolls during an active complex pursuit update the stored SL and recompute positions.
 
-[Unreleased]: https://github.com/Tiamanti/WFRP4e-Pursuits/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/Tiamanti/WFRP4e-Pursuits/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/Tiamanti/WFRP4e-Pursuits/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/Tiamanti/WFRP4e-Pursuits/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Tiamanti/WFRP4e-Pursuits/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/Tiamanti/WFRP4e-Pursuits/compare/v1.0.0...v1.0.1
