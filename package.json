@@ -19,7 +19,7 @@
   "devDependencies": {
     "@playwright/test": "^1.49.0",
     "cross-env": "^7.0.3",
-    "foundryvtt-test-framework": "^2.1.0",
+    "foundryvtt-test-framework": "^2.2.0",
     "rollup": "^3.3.0",
     "rollup-plugin-copy-watch": "^0.0.1",
     "rollup-plugin-postcss": "^4.0.2",
