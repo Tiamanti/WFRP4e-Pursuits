@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-20
+
 ### Added
 - **Skip** button next to the roll button. In a simple pursuit it counts as SL 0; in a complex pursuit the participant does not move.
 - Mounted characters join a pursuit with the Ride skill and their mount's Move already filled in. Both can be changed before the start.
@@ -68,7 +70,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initiative rolling support for custom initiative rules (non-default `initiativeRule` system setting).
 - Reroll tracking: Fate Point rerolls during an active complex pursuit update the stored SL and recompute positions.
 
-[Unreleased]: https://github.com/Tiamanti/WFRP4e-Pursuits/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/Tiamanti/WFRP4e-Pursuits/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/Tiamanti/WFRP4e-Pursuits/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Tiamanti/WFRP4e-Pursuits/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/Tiamanti/WFRP4e-Pursuits/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/Tiamanti/WFRP4e-Pursuits/releases/tag/v1.0.0
